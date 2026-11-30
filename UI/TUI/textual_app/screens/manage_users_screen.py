@@ -259,13 +259,14 @@ class ManageUsersScreen(Screen):
     ) -> None:
         def _after_modal(message: str | None) -> None:
             if message:
-                self.query_one("#manage-feedback", Static).update(message)
                 self._apply_filters_and_refresh()
+                self.query_one("#manage-feedback", Static).update(message)
 
         self.app.push_screen(
             UserActionModal(action=action, target_user=target_user),
             _after_modal,
         )
+
 
     def _change_status(self, status: StatutUser) -> None:
         matricule = self.query_one("#matricule-input", Input).value.strip()

@@ -87,6 +87,51 @@ class BibliothequeTextualApp(App):
         height: auto;
         margin-top: 1;
     }
+    
+    
+    UserActionModal {
+        align: center middle;
+        background: rgba(0, 0, 0, 0.55);
+    }
+
+    UserActionModal > .modal-panel {
+        width: 68;
+        max-width: 90%;
+        height: auto;
+        max-height: 88%;
+        padding: 1 2;
+        border: round $primary;
+        background: $surface;
+    }
+
+    UserActionModal .modal-title {
+        width: 100%;
+        text-align: center;
+        text-style: bold;
+        margin-bottom: 1;
+    }
+
+    UserActionModal .modal-subtitle {
+        width: 100%;
+        text-align: center;
+        margin-bottom: 1;
+    }
+
+    UserActionModal Input,
+    UserActionModal Select {
+        margin-bottom: 1;
+    }
+
+    UserActionModal .modal-actions {
+        width: 100%;
+        height: auto;
+        align: center middle;
+        margin-top: 1;
+    }
+
+    UserActionModal .modal-actions Button {
+        margin: 0 1;
+    }
     """
 
     def __init__(

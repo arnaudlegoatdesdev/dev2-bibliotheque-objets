@@ -26,11 +26,14 @@ class MainMenuScreen(Screen):
             yield Static("", id="session-info", classes="session-card")
 
             with Horizontal(classes="button-row"):
-                yield Button(
-                    "Gérer utilisateur (U)",
-                    id="btn-manage-users",
-                    variant="primary",
-                )
+                session = self.app.current_session or {}
+                session_user = session.get("user", {})
+                if session_user.get("role") == "administrateur":
+                    yield Button(
+                        "Gérer utilisateur (U)",
+                        id="btn-manage-users",
+                        variant="primary",
+                    )
                 yield Button(
                     "Se déconnecter (L)",
                     id="btn-logout",
@@ -77,6 +80,9 @@ class MainMenuScreen(Screen):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-manage-users":
-            self.action_open_manage_users()
+            session = self.app.current_session or {}
+            session_user = session.get("user", {})
+            if session_user.get("role") == "administrateur":
+                self.action_open_manage_users()
         elif event.button.id == "btn-logout":
             self.action_logout()

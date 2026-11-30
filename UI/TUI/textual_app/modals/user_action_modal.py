@@ -142,8 +142,6 @@ class UserActionModal(ModalScreen[str | None]):
                     password=self.query_one("#f-pass", Input).value,
                     role=role,
                     image=self.query_one("#f-image", Input).value.strip() or None,
-                    session_id=session_id,
-                    auth_service=self.app.auth_service,  # type: ignore[attr-defined]
                 )
                 self.dismiss("Succès : utilisateur créé.")
 

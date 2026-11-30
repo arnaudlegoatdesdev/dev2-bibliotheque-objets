@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 def configure_logging() -> None:
-    """Envoie les logs dans logs/app.log afin de ne pas polluer l'interface Textual."""
     log_dir = Path("logs")
     log_dir.mkdir(parents=True, exist_ok=True)
 
