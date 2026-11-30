@@ -2,6 +2,7 @@ from contextlib import nullcontext
 from datetime import date, datetime
 
 from Enums.StatutEmprunt import StatutEmprunt
+from Enums.StatutObjet import StatutObjet
 
 
 class Emprunt:
@@ -10,6 +11,7 @@ class Emprunt:
         self.__date_debut = date_debut
         self.__date_prevu_retour = date_prevu_retour
         self.__date_retour = date_retour
+        self.a_ete_prolonge = False
         self.__id_benevole = id_benevole
         self.__ids_objets = ids_objets
         self.__caution_restituer = None
@@ -39,7 +41,7 @@ class Emprunt:
         self.__date_prevu_retour= date_prevu_retour
 
     @property
-    def date_retour(self) -> date:
+    def date_retour(self) -> date | None:
         return self.__date_retour
 
     @date_retour.setter
@@ -89,4 +91,30 @@ class Emprunt:
     def __str__(self):
         pass
 
+    def est_en_retard(self, date_du_jour: date | None = None) -> bool:
 
+        """
+        PRE : L'emprunt a une date de retour prévue. Si aucune date n'est
+        fournie, la méthode utilise la date d'aujourd'hui.
+        POST : Renvoie True si l'objet est encore sorti et que l'échéance
+        est dépassée. Renvoie False sinon.
+        """
+
+        if date_du_jour is None:
+            date_du_jour = date.today()
+
+        return self.date_retour is None and date_du_jour > self.date_prevu_retour
+
+    def enregistrer_retour(self, date_du_retour: date) -> None:
+
+        """
+        PRE : La date du retour est fournie.
+        POST : Enregistre la date du retour et passe le statut à RETOURNE.
+        Si un retour existe déjà, lève ValueError et conserve la première date.
+        """
+
+        if self.date_retour is not None:
+            raise ValueError("Cet emprunt a déjà été rendu.")
+        else:
+            self.date_retour = date_du_retour
+            self.status_emprunt = StatutEmprunt.RETOURNE
