@@ -3,6 +3,7 @@ from Models.Objet import Objet
 from Enums.StatutObjet import StatutObjet
 
 liste_catalogues = []
+liste_catalogues_retires = []
 
 def charger_catalogue():
     if not os.path.exists("catalogue.txt"):
@@ -108,18 +109,30 @@ def modifier_disponnibilite_objet(id):
 
 
 """
-il me reste a implementer la foncctionnalité retirer un objet
-pour l'instant il est pas fait mais je m'n occupe d'ici peu
+quelque petit details a modifier pour qu'il soit a présent complet 
 """
 def retirer_objet(id):
-    pass
+    for ob in liste_catalogues:
+        if ob.id_objet == int(id):
+            liste_catalogues_retires.append(ob)
+            liste_catalogues.remove(ob)
+
+            print("l objet" + str(id) + " a été rétiré avec succes")
+            sauvegarder_catalogue()
+            return
+    print("l'objet n'a pas été trouvé ou a déjà été rétiré")
+
+
+
 charger_catalogue()
 
 afficher_liste_catalogue()
 
 #modifier_objet(5)
 
-verifier_disponibilite_objet(6)
-verifier_disponibilite_objet(5)
+#verifier_disponibilite_objet(6)
+#verifier_disponibilite_objet(5)
 
 #modifier_disponnibilite_objet(5)
+retirer_objet(5)
+
