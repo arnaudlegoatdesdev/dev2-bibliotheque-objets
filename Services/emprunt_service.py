@@ -40,7 +40,7 @@ class EmpruntService:
             date_retour=None,
             id_benevole=id_benevole,
             ids_objets=[objet.id_objet],
-            id_membre=membre.id,
+            id_membre=membre.id_membre,
         )
 
         self._emprunts.append(emprunt)

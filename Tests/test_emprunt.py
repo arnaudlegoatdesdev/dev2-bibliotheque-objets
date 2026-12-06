@@ -48,7 +48,7 @@ class TestEmprunt(unittest.TestCase):
         emprunt = service.creer_emprunt(membre, objet, 1, self.debut)
 
         self.assertEqual(emprunt.date_prevu_retour, self.echeance)
-        self.assertEqual(emprunt.id_membre, membre.id)
+        self.assertEqual(emprunt.id_membre, membre.id_membre)
         self.assertEqual(emprunt.ids_objets, [objet.id_objet])
         self.assertEqual(objet.statut, StatutObjet.INDISPONIBLE)
 
