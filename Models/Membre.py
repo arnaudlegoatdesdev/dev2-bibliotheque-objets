@@ -2,8 +2,21 @@
 from datetime import datetime
 
 
+from datetime import datetime
+
+
 class Membre:
-    def __init__(self,id_membre, nom, prenom,tel,adresse,email, image, mat_benevole):
+    def __init__(
+        self,
+        id_membre: str,
+        nom: str,
+        prenom: str,
+        tel: int | str,
+        adresse: str,
+        email: str,
+        image: str | None,
+        mat_benevole: str,
+    ) -> None:
         self.__id = id_membre
         self.__nom = nom
         self.__prenom = prenom
@@ -24,7 +37,7 @@ class Membre:
         return self.__nom
 
     @nom.setter
-    def nom(self, nom) -> None:
+    def nom(self, nom: str) -> None:
         self.__nom = nom
 
     @property
@@ -32,23 +45,23 @@ class Membre:
         return self.__prenom
 
     @prenom.setter
-    def prenom(self,prenom) -> None:
+    def prenom(self, prenom: str) -> None:
         self.__prenom = prenom
 
     @property
-    def tel(self) -> int:
+    def tel(self) -> int | str:
         return self.__tel
 
     @tel.setter
-    def tel(self, tel) -> None:
+    def tel(self, tel: int | str) -> None:
         self.__tel = tel
 
     @property
-    def image(self) -> str:
+    def image(self) -> str | None:
         return self.__image
 
     @image.setter
-    def image(self, image) -> None:
+    def image(self, image: str | None) -> None:
         self.__image = image
 
     @property
@@ -56,7 +69,7 @@ class Membre:
         return self.__adresse
 
     @adresse.setter
-    def adresse(self,adresse) -> None:
+    def adresse(self, adresse: str) -> None:
         self.__adresse = adresse
 
     @property
@@ -64,7 +77,7 @@ class Membre:
         return self.__email
 
     @email.setter
-    def email(self,email) -> None:
+    def email(self, email: str) -> None:
         self.__email = email
 
     @property
@@ -80,8 +93,8 @@ class Membre:
         return self.__update_at
 
     @update_at.setter
-    def update_at(self, valeur) -> None:
+    def update_at(self, valeur: datetime) -> None:
         self.__update_at = valeur
 
-    def __str__(self):
+    def __str__(self) -> str:
         pass

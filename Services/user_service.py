@@ -753,7 +753,6 @@ def ensure_default_admin(
     except UserNotFoundException:
         pass
 
-    matricule = _generate_admin_matricule(repository)
 
     try:
         user_service.create_user(
@@ -764,8 +763,7 @@ def ensure_default_admin(
             password=password,
             telephone="0000000000",
             image="avatars/admin.png",
-            role=RoleUser.ADMINISTRATEUR,
-            matricule=matricule,
+            role=RoleUser.ADMINISTRATEUR
         )
     except UserAlreadyExistsException:
         return

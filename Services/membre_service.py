@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+from datetime import datetime
+import re
+from typing import Any
+from uuid import uuid4
+
+from Exceptions.application_exceptions import *
+from Models.Abonnement import Abonnement
+from Repositories.membre_Repository import MembreRepository
+from Models.Membre import Membre
+
+from datetime import date, datetime
+from typing import Any
+
+from Services.id_generator import next_prefixed_id
+
+
+def _add_one_year(start_date: date) -> date:
+    """Ajoute exactement 1 an en gérant le 29 février des années bissextiles."""
+    try:
+        return start_date.replace(year=start_date.year + 1)
+    except ValueError:
+        return start_date.replace(month=2, day=28, year=start_date.year + 1)
+
+
+def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str:
+    """Récupère et valide le matricule de l'utilisateur connecté via `session_id`."""
+    if not isinstance(session_id, str) or not session_id.strip():
+        raise ValidationException("L'identifiant de session (session_id) est requis.")
+    if auth_service is None:
+        raise ValidationException("Le service d'authentification est requis.")
+
+    user = auth_service.get_current_user(session_id.strip())
+    raw_matricule = getattr(user, "matricule", None) or getattr(
+        user, "mat_benevole", None
+    )
+    if not isinstance(raw_matricule, str) or not raw_matricule.strip():
+        raise ValidationException(
+            "Le matricule de l'utilisateur connecté (mat_benevole) est introuvable."
+        )
+    return raw_matricule.strip().upper()
+
+
+class MembreService:
+    """Service métier pour la gestion des membres et de leur abonnement initial."""
+
+    def __init__(
+        self,
+        membre_repo: Any,
+        abonnement_repo: Any | None = None,
+        formule_repo: Any | None = None,
+        auth_service: Any | None = None,
+    ) -> None:
+        if membre_repo is None:
+            raise ValidationException("Le dépôt des membres est requis.")
+        self._membre_repo = membre_repo
+        self._abonnement_repo = abonnement_repo
+        self._formule_repo = formule_repo
+        self._auth_service = auth_service
+
+    def _validate_non_empty_str(self, value: Any, field_label: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValidationException(f"{field_label} est obligatoire.")
+        return value.strip()
+
+    def _validate_date_debut(self, date_debut: date | str | None) -> date:
+        if date_debut is None:
+            return date.today()
+        if isinstance(date_debut, datetime):
+            return date_debut.date()
+        if isinstance(date_debut, date):
+            return date_debut
+        if isinstance(date_debut, str) and date_debut.strip():
+            try:
+                return date.fromisoformat(date_debut.strip())
+            except ValueError as exc:
+                raise ValidationException(
+                    "La date de début doit être au format AAAA-MM-JJ."
+                ) from exc
+        raise ValidationException("La date de début fournie est invalide.")
+
+    def _to_dict(self, membre: Any) -> dict[str, Any]:
+        tel_val = getattr(membre, "tel", None)
+        if tel_val is None:
+            tel_val = getattr(membre, "telephone", None)
+        return {
+            "id_membre": membre.id_membre,
+            "nom": membre.nom,
+            "prenom": membre.prenom,
+            "email": getattr(membre, "email", None),
+            "tel": tel_val,
+            "telephone": tel_val,
+            "adresse": getattr(membre, "adresse", None),
+            "image": getattr(membre, "image", None),
+            "mat_benevole": membre.mat_benevole,
+            "create_at": membre.create_at.isoformat()
+            if isinstance(getattr(membre, "create_at", None), datetime)
+            else str(getattr(membre, "create_at", "")),
+            "update_at": membre.update_at.isoformat()
+            if isinstance(getattr(membre, "update_at", None), datetime)
+            else str(getattr(membre, "update_at", "")),
+        }
+
+    def create_membre_with_abonnement(
+        self,
+        session_id: str,
+        nom: str,
+        prenom: str,
+        id_formule_abonnement: str,
+        email: str | None = None,
+        image: str | None = None,
+        telephone: str | None = None,
+        adresse: str | None = None,
+        date_debut: date | str | None = None,
+    ) -> dict[str, Any]:
+        """Crée un membre avec `mat_benevole` issu de la session et son abonnement initial."""
+        if self._abonnement_repo is None or self._formule_repo is None:
+            raise ValidationException(
+                "Les dépôts d'abonnements et de formules sont requis pour créer un membre avec abonnement."
+            )
+
+        mat_benevole = _resolve_benevole_matricule(self._auth_service, session_id)
+        clean_nom = self._validate_non_empty_str(nom, "Le nom du membre")
+        clean_prenom = self._validate_non_empty_str(prenom, "Le prénom du membre")
+        clean_formule_id = self._validate_non_empty_str(
+            id_formule_abonnement, "La formule d'abonnement"
+        )
+        clean_email = email.strip() if isinstance(email, str) and email.strip() else None
+        clean_tel = (
+            telephone.strip() if isinstance(telephone, str) and telephone.strip() else None
+        )
+        clean_adresse = (
+            adresse.strip() if isinstance(adresse, str) and adresse.strip() else None
+        )
+        start_dt = self._validate_date_debut(date_debut)
+        end_dt = _add_one_year(start_dt)
+
+        # Vérifie que la formule existe avant toute persistance
+        formule = self._formule_repo.get_by_id(clean_formule_id)
+        if formule is None:
+            raise ValidationException("La formule d'abonnement sélectionnée est introuvable.")
+
+        existing_membres = self._membre_repo.list_membres()
+        if clean_email:
+            for m in existing_membres:
+                m_email = getattr(m, "email", None)
+                if isinstance(m_email, str) and m_email.strip().lower() == clean_email.lower():
+                    raise ValidationException(
+                        f"Un membre avec l'email '{clean_email}' existe déjà."
+                    )
+
+        membre_ids = [str(m.id_membre) for m in existing_membres]
+        id_membre = next_prefixed_id("MEM", membre_ids)
+
+        membre = Membre(
+            id_membre=id_membre,
+            nom=clean_nom,
+            prenom=clean_prenom,
+            email=clean_email,
+            tel=clean_tel,
+            adresse=clean_adresse,
+            mat_benevole=mat_benevole,
+            image=image,
+        )
+        saved_membre = self._membre_repo.add(membre)
+
+        try:
+            existing_abonnements = self._abonnement_repo.list_all()
+            abn_ids = [str(a.id_abonnement) for a in existing_abonnements]
+            id_abonnement = next_prefixed_id("ABN", abn_ids)
+
+            abonnement = Abonnement(
+                id_abonnement=id_abonnement,
+                id_membre=saved_membre.id_membre,
+                id_formule_abonnement=formule.id_type_abonnement,
+                date_debut=start_dt,
+                date_fin=end_dt,
+                mat_benevole=mat_benevole,
+            )
+            saved_abonnement = self._abonnement_repo.add(abonnement)
+        except Exception:
+            # Rollback du membre si la création de l'abonnement échoue
+            if hasattr(self._membre_repo, "delete"):
+                try:
+                    self._membre_repo.delete(saved_membre.id_membre)
+                except Exception:
+                    pass
+            raise
+
+        return {
+            "membre": self._to_dict(saved_membre),
+            "abonnement": {
+                "id_abonnement": saved_abonnement.id_abonnement,
+                "id_membre": saved_abonnement.id_membre,
+                "id_type_abonnement": saved_abonnement.id_type_abonnement,
+                "date_debut": saved_abonnement.date_debut.isoformat(),
+                "date_fin": saved_abonnement.date_fin.isoformat(),
+                "mat_benevole": saved_abonnement.mat_benevole,
+            },
+        }
+
+    def update_membre(
+        self,
+        id_membre: str,
+        nom: str | None = None,
+        prenom: str | None = None,
+        email: str | None = None,
+        tel: str | None = None,
+        adresse: str | None = None,
+        image: str | None = None,
+    ) -> dict[str, Any]:
+        """Met à jour les informations d'un membre existant."""
+        membre = self._membre_repo.get_by_id(id_membre)
+
+        if nom is not None:
+            membre.nom = self._validate_non_empty_str(nom, "Le nom du membre")
+        if prenom is not None:
+            membre.prenom = self._validate_non_empty_str(prenom, "Le prénom du membre")
+        if email is not None:
+            membre.email = email.strip() or None
+        if tel is not None:
+            membre.telephone = tel.strip() or None
+        if adresse is not None:
+            membre.adresse = adresse.strip() or None
+        if image is not None:
+            membre.image = image.strip() or None
+
+        if hasattr(membre, "update_at"):
+            membre.update_at = datetime.today()
+
+        updated = self._membre_repo.update(membre)
+        return self._to_dict(updated)
+
+    def list_membres(self) -> list[dict[str, Any]]:
+        """Retourne la liste de tous les membres."""
+        return [self._to_dict(m) for m in self._membre_repo.list_membres()]
+
+    def get_membre(self, id_membre: str) -> dict[str, Any]:
+        """Retourne un membre par son identifiant."""
+        return self._to_dict(self._membre_repo.get_by_id(id_membre))

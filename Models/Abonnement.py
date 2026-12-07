@@ -3,13 +3,13 @@ from Enums.StatutAbonnement import StatutAbonnement
 
 
 class Abonnement:
-    def __init__(self,id_abonnement,date_debut,date_fin,mat_benevole,id_membre,id_type_abonnement):
+    def __init__(self,id_abonnement,date_debut,date_fin,mat_benevole,id_membre,id_formule_abonnement):
         self.__id_abonnement = id_abonnement
         self.__date_debut = date_debut
         self.__date_fin = date_fin
         self.__mat_benevole = mat_benevole
         self.__id_membre = id_membre
-        self.__id_type_abonnement = id_type_abonnement
+        self.__id_formule_abonnement = id_formule_abonnement
         self.__status_abonnement = StatutAbonnement.ACTIF
         self.__create_at = datetime.today()
         self.__update_at = datetime.today()
@@ -46,13 +46,21 @@ class Abonnement:
     def mat_benevole(self) -> str:
         return self.__mat_benevole
 
+    @mat_benevole.setter
+    def mat_benevole(self, mat_benevole) -> None:
+        self.__mat_benevole = mat_benevole
+
     @property
     def id_membre(self) -> str:
         return self.__id_membre
 
     @property
     def id_type_abonnement(self) -> None:
-        return self.__id_type_abonnement
+        return self.__id_formule_abonnement
+
+    @id_type_abonnement.setter
+    def id_type_abonnement(self, id_type_abonnement: str) -> None:
+        self.__id_formule_abonnement = id_type_abonnement
 
     @property
     def create_at(self) -> datetime:

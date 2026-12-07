@@ -4,13 +4,19 @@ import logging
 from pathlib import Path
 
 from Exceptions.application_exceptions import ApplicationException
-from Repositories.user_repository import UserRepository
+from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
+from Services.formule_abonnement_service import FormuleAbonnementService
+from Services.membre_service import MembreService
 from Services.password_hasher import PasswordHasher
 from Services.password_service import PasswordService
 from Services.user_service import UserService, ensure_default_admin
 from UI.TUI.textual_app.app import BibliothequeTextualApp
 
+from Repositories.abonnement_repository import AbonnementRepository
+from Repositories.formule_abonnement_repository import FormuleAbonnementRepository
+from Repositories.membre_Repository import MembreRepository
+from Repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -33,29 +39,55 @@ def configure_logging() -> None:
 
 def build_textual_app(
     data_file: str | Path = Path("data/users.json"),
+    membres_file: str | Path = Path("data/membres.json"),
+    formules_file: str | Path = Path("data/formules_abonnement.json"),
+    abonnements_file: str | Path = Path("data/abonnements.json"),
 ) -> BibliothequeTextualApp:
     """Instancie les services, garantit l'admin par défaut et retourne l'application Textual."""
-    repository = UserRepository(data_file)
+    user_repository = UserRepository(data_file)
     hasher = PasswordHasher(min_length=4)
-    user_service = UserService(repository=repository, password_hasher=hasher)
-    auth_service = AuthService(repository=repository, password_hasher=hasher)
+    user_service = UserService(repository=user_repository, password_hasher=hasher)
+    auth_service = AuthService(repository=user_repository, password_hasher=hasher)
     password_service = PasswordService(
-        repository=repository,
+        repository=user_repository,
         password_hasher=hasher,
         auth_service=auth_service,
     )
 
     ensure_default_admin(
         user_service=user_service,
-        repository=repository,
+        repository=user_repository,
         email="admin@gmail.com",
         password="1234",
+    )
+
+    membre_repository = MembreRepository(membres_file)
+    formule_repository = FormuleAbonnementRepository(formules_file)
+    abonnement_repository = AbonnementRepository(abonnements_file)
+    formule_service = FormuleAbonnementService(
+        formule_repo=formule_repository,
+        auth_service=auth_service,
+    )
+    membre_service = MembreService(
+        membre_repo=membre_repository,
+        abonnement_repo=abonnement_repository,
+        formule_repo=formule_repository,
+        auth_service=auth_service,
+    )
+    abonnement_service = AbonnementService(
+        abonnement_repo=abonnement_repository,
+        formule_repo=formule_repository,
+        membre_repo=membre_repository,
+        auth_service=auth_service,
     )
 
     return BibliothequeTextualApp(
         user_service=user_service,
         auth_service=auth_service,
         password_service=password_service,
+        membre_service=membre_service,
+        formule_service=formule_service,
+        abonnement_service=abonnement_service,
     )
 
 
@@ -63,7 +95,7 @@ def main() -> int:
     """Point d'entrée principal : lance l'interface Textual."""
     configure_logging()
     try:
-        app = build_textual_app(Path("data/users.json"))
+        app = build_textual_app()
         app.run()
         return 0
     except ApplicationException as exc:

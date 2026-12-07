@@ -265,12 +265,6 @@ class UserRepository:
 
 
 
-
-
-
-
-
-
     def list_users(self) -> list[User]:
         """Retourne la liste de tous les utilisateurs enregistrés.
 

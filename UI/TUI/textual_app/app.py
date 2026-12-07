@@ -1,15 +1,28 @@
 from textual.app import App
 
-from Services.auth_service import AuthService
-from Services.password_service import PasswordService
-from Services.user_service import UserService
 from UI.TUI.textual_app.screens.login_screen import LoginScreen
+
+from typing import TYPE_CHECKING
+
+from textual.app import App
+
+if TYPE_CHECKING:
+    from Services.abonnement_service import AbonnementService
+    from Services.auth_service import AuthService
+    from Services.formule_abonnement_service import FormuleAbonnementService
+    from Services.membre_service import MembreService
+    from Services.password_service import PasswordService
+    from Services.user_service import UserService
 
 
 class BibliothequeTextualApp(App):
     """Application TUI Textual complète pour la gestion de la bibliothèque d'objets."""
 
     CSS = """
+    Screen {
+        align: center middle;
+    }
+
     .manage-panel {
         width: 96%;
         height: 92%;
@@ -48,12 +61,7 @@ class BibliothequeTextualApp(App):
         width: 32;
         margin-right: 1;
     }
-    
-    
-    
-    Screen {
-        align: center middle;
-    }
+
     .auth-panel {
         width: 72;
         max-width: 92%;
@@ -87,16 +95,19 @@ class BibliothequeTextualApp(App):
         height: auto;
         margin-top: 1;
     }
-    
-    
-    UserActionModal {
+
+    /* Centrage uniforme de toutes les modales */
+    UserActionModal,
+    MembreActionModal,
+    FormuleActionModal,
+    AbonnementActionModal {
         align: center middle;
         background: rgba(0, 0, 0, 0.55);
     }
 
-    UserActionModal > .modal-panel {
-        width: 68;
-        max-width: 90%;
+    .modal-panel {
+        width: 72;
+        max-width: 92%;
         height: auto;
         max-height: 88%;
         padding: 1 2;
@@ -104,33 +115,70 @@ class BibliothequeTextualApp(App):
         background: $surface;
     }
 
-    UserActionModal .modal-title {
+    .modal-title {
         width: 100%;
         text-align: center;
         text-style: bold;
         margin-bottom: 1;
     }
 
-    UserActionModal .modal-subtitle {
+    .modal-subtitle {
         width: 100%;
         text-align: center;
+        color: $text-muted;
         margin-bottom: 1;
     }
 
-    UserActionModal Input,
-    UserActionModal Select {
+    .modal-panel Input,
+    .modal-panel Select {
         margin-bottom: 1;
     }
 
-    UserActionModal .modal-actions {
+    .modal-feedback {
+        width: 100%;
+        min-height: 1;
+        margin-top: 1;
+        text-align: center;
+    }
+
+    .modal-actions {
         width: 100%;
         height: auto;
         align: center middle;
         margin-top: 1;
     }
 
-    UserActionModal .modal-actions Button {
+    .modal-actions Button {
         margin: 0 1;
+    }
+
+    .screen-header {
+        height: auto;
+        padding: 1 2;
+    }
+
+    .screen-toolbar {
+        height: auto;
+        padding: 0 2 1 2;
+    }
+
+    .screen-toolbar Input {
+        width: 1fr;
+        margin-right: 1;
+    }
+
+    .screen-actions {
+        height: auto;
+        padding: 0 2 1 2;
+    }
+
+    .screen-actions Button {
+        margin-right: 1;
+    }
+
+    .screen-feedback {
+        height: auto;
+        padding: 0 2 1 2;
     }
     """
 
@@ -139,11 +187,17 @@ class BibliothequeTextualApp(App):
         user_service: UserService,
         auth_service: AuthService,
         password_service: PasswordService,
+        membre_service: MembreService,
+        formule_service: FormuleAbonnementService,
+        abonnement_service: AbonnementService,
     ) -> None:
         super().__init__()
         self.user_service = user_service
         self.auth_service = auth_service
         self.password_service = password_service
+        self.membre_service = membre_service
+        self.formule_service = formule_service
+        self.abonnement_service = abonnement_service
         self.current_session: dict | None = None
 
     def on_mount(self) -> None:
