@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 from Enums.EtatObjet import EtatObjet
+from Enums.StatutAbonnement import StatutAbonnement
 from Enums.StatutEmprunt import StatutEmprunt
 from Enums.StatutObjet import StatutObjet
 from Models.Emprunt import Emprunt
@@ -11,10 +12,18 @@ ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 
 
 class EmpruntService:
-    def __init__(self, *, membre_repo=None, chercher_objet=None):
+    def __init__(
+        self, *, membre_repo=None, chercher_objet=None,
+        abonnement_repo=None, formule_repo=None,
+    ):
+        if (abonnement_repo is None) != (formule_repo is None):
+            raise ValueError("Il faut fournir les dépôts des abonnements et des formules.")
+
         self._emprunts = []
         self._membre_repo = membre_repo
         self._chercher_objet = chercher_objet
+        self._abonnement_repo = abonnement_repo
+        self._formule_repo = formule_repo
 
     def _obtenir_objet(self, id_objet):
         if self._chercher_objet is None:
@@ -29,6 +38,9 @@ class EmpruntService:
         if self._membre_repo is None:
             raise ValueError("Le dépôt des membres n'est pas configuré.")
 
+        if self._abonnement_repo is None:
+            raise ValueError("Le contrôle des abonnements n'est pas configuré.")
+
         membre = self._membre_repo.get_by_id(id_membre)
         objet = self._obtenir_objet(id_objet)
         return self.creer_emprunt(membre, objet, id_benevole, date_debut)
@@ -42,6 +54,31 @@ class EmpruntService:
             id_emprunt, objet, nouvel_etat, date_du_retour, reservation_bloquante,
         )
 
+    def _verifier_membre(self, id_membre, date_debut):
+        abonnements_actifs = [
+            abonnement
+            for abonnement in self._abonnement_repo.list_by_membre(id_membre)
+            if abonnement.status_abonnement == StatutAbonnement.ACTIF
+            and abonnement.date_debut <= date_debut <= abonnement.date_fin
+        ]
+        if not abonnements_actifs:
+            raise ValueError("Le membre n'a pas d'abonnement valide.")
+
+        abonnement = max(abonnements_actifs, key=lambda abonnement: abonnement.date_debut)
+        formule = self._formule_repo.get_by_id(abonnement.id_type_abonnement)
+        emprunts_en_cours = [
+            emprunt
+            for emprunt in self.lister_emprunts(id_membre=id_membre, date_du_jour=date_debut)
+            if emprunt.date_retour is None
+        ]
+
+        if any(emprunt.est_en_retard(date_debut) for emprunt in emprunts_en_cours):
+            raise ValueError("Le membre a un emprunt en retard.")
+
+        objets_empruntes = sum(len(emprunt.ids_objets) for emprunt in emprunts_en_cours)
+        if objets_empruntes >= formule.nbr_emprunts_possible:
+            raise ValueError("Le membre a atteint sa limite d'emprunts.")
+
     def creer_emprunt(self, membre, objet, id_benevole, date_debut=None):
 
         """
@@ -49,7 +86,9 @@ class EmpruntService:
         Si la date de début est absente, le prêt commence aujourd'hui.
         POST : Enregistre et renvoie le prêt avec une échéance à sept jours.
         L'objet devient indisponible. S'il est déjà indisponible ou dans
-        un état non prêtable, la méthode lève ValueError.
+        un état non prêtable, la méthode lève ValueError. Quand les dépôts
+        d'abonnements et de formules sont fournis, le membre doit aussi
+        avoir un abonnement valide, sans retard et sous sa limite d'emprunts.
         """
 
         if objet.statut != StatutObjet.DISPONIBLE:
@@ -60,6 +99,9 @@ class EmpruntService:
 
         if date_debut is None:
             date_debut = date.today()
+
+        if self._abonnement_repo is not None:
+            self._verifier_membre(membre.id_membre, date_debut)
 
         emprunt = Emprunt(
             id_emprunt=str(uuid4()),
