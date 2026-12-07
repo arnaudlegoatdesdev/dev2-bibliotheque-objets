@@ -11,8 +11,36 @@ ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 
 
 class EmpruntService:
-    def __init__(self):
+    def __init__(self, *, membre_repo=None, chercher_objet=None):
         self._emprunts = []
+        self._membre_repo = membre_repo
+        self._chercher_objet = chercher_objet
+
+    def _obtenir_objet(self, id_objet):
+        if self._chercher_objet is None:
+            raise ValueError("La recherche dans le catalogue n'est pas configurée.")
+
+        objet = self._chercher_objet(id_objet)
+        if objet is None:
+            raise ValueError("Objet introuvable.")
+        return objet
+
+    def creer_emprunt_par_ids(self, id_membre, id_objet, id_benevole, date_debut=None):
+        if self._membre_repo is None:
+            raise ValueError("Le dépôt des membres n'est pas configuré.")
+
+        membre = self._membre_repo.get_by_id(id_membre)
+        objet = self._obtenir_objet(id_objet)
+        return self.creer_emprunt(membre, objet, id_benevole, date_debut)
+
+    def enregistrer_retour_par_ids(
+        self, id_emprunt, id_objet, nouvel_etat, date_du_retour=None,
+        reservation_bloquante=False,
+    ):
+        objet = self._obtenir_objet(id_objet)
+        return self.enregistrer_retour(
+            id_emprunt, objet, nouvel_etat, date_du_retour, reservation_bloquante,
+        )
 
     def creer_emprunt(self, membre, objet, id_benevole, date_debut=None):
 
