@@ -1,16 +1,19 @@
 from datetime import datetime, date
+from Enums.StatutReservation import *
 
 
 class Reservations:
-    def __init__(self,id_reservation,date_reservation,date_prevu_emprunt,id_membre,id_benevole,ids_objets):
+    def __init__(self,id_reservation,date_reservation,date_prevu_emprunt, date_prevu_retour,id_membre,id_benevole,ids_objets):
         self.__id_reservation = id_reservation
         self.__date_reservation = date_reservation
         self.__date_prevu_emprunt = date_prevu_emprunt
+        self.__date_prevu_retour = date_prevu_retour
         self.__id_membre = id_membre
         self.__id_benevole = id_benevole
         self.__ids_objets = ids_objets
         self.__create_at = datetime.today()
         self.__update_at = datetime.today()
+        self.__statut = StatutReservation.CONFIRMEE
 
     @property
     def id_reservation(self) -> str:
@@ -27,6 +30,10 @@ class Reservations:
     @property
     def date_prevu_emprunt(self) -> date:
         return self.__date_prevu_emprunt
+
+    @property
+    def date_prevu_retour(self) -> date:
+        return self.__date_prevu_retour
 
     @date_prevu_emprunt.setter
     def date_prevu_emprunt(self,date_prevu_emprunt) -> None:
@@ -51,6 +58,10 @@ class Reservations:
     @property
     def update_at(self) -> datetime:
         return self.__update_at
+
+    @property
+    def statut(self) -> StatutReservation:
+        return self.__statut
 
     @update_at.setter
     def update_at(self, valeur) -> None:
