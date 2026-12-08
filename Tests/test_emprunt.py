@@ -49,7 +49,9 @@ class TestEmprunt(unittest.TestCase):
         membre = Membre("M1", "Dupont", "Alice", 1234, "Rue du Test", "alice@example.test", None, "B1")
         objet = Objet("O1", "Perceuse", "Perceuse sans fil", "B1", "T1")
         auth_service = Mock(spec=AuthService)
-        auth_service.get_authenticated_user.return_value = SimpleNamespace(id_user="B1")
+        auth_service.get_authenticated_user.return_value = SimpleNamespace(
+            id_user="B1", matricule="BEN-2026-0001",
+        )
 
         membre_repo = Mock()
         membre_repo.get_by_id.return_value = membre
@@ -78,7 +80,7 @@ class TestEmprunt(unittest.TestCase):
         auth_service.get_authenticated_user.assert_called_once_with("session-test")
         self.assertEqual(emprunt.date_debut, self.debut)
         self.assertEqual(emprunt.date_prevu_retour, self.echeance)
-        self.assertEqual(emprunt.id_benevole, "B1")
+        self.assertEqual(emprunt.id_benevole, "BEN-2026-0001")
         self.assertEqual(emprunt.id_membre, membre.id_membre)
         self.assertEqual(emprunt.ids_objets, [objet.id_objet])
         self.assertEqual(objet.statut, StatutObjet.INDISPONIBLE)

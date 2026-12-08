@@ -5,6 +5,7 @@ from Enums.EtatObjet import EtatObjet
 from Enums.StatutAbonnement import StatutAbonnement
 from Enums.StatutEmprunt import StatutEmprunt
 from Enums.StatutObjet import StatutObjet
+from Exceptions.application_exceptions import ValidationException
 from Models.Emprunt import Emprunt
 from Services.auth_service import AuthService
 
@@ -120,12 +121,21 @@ class EmpruntService:
 
         benevole = self._auth_service.get_authenticated_user(id_session)
 
+        raw_matricule = getattr(benevole, "matricule", None) or getattr(
+            benevole, "matricule_admin", None
+        )
+        if not isinstance(raw_matricule, str) or not raw_matricule.strip():
+            raise ValidationException(
+                "Le matricule de l'administrateur connecté est introuvable."
+            )
+        clean_benevol = raw_matricule.strip().upper()
+
         emprunt = Emprunt(
             id_emprunt=str(uuid4()),
             date_debut=date_debut,
             date_prevu_retour=date_debut + timedelta(days=7),
             date_retour=None,
-            id_benevole=benevole.id_user,
+            id_benevole=clean_benevol,
             ids_objets=[objet.id_objet],
             id_membre=membre.id_membre,
         )
