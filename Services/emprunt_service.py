@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 from Enums.EtatObjet import EtatObjet
@@ -14,7 +14,7 @@ ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 class EmpruntService:
     def __init__(
         self, *, membre_repo=None, chercher_objet=None,
-        abonnement_repo=None, formule_repo=None,
+        abonnement_repo=None, formule_repo=None, emprunt_repo=None,
     ):
         if (abonnement_repo is None) != (formule_repo is None):
             raise ValueError("Il faut fournir les dépôts des abonnements et des formules.")
@@ -24,6 +24,18 @@ class EmpruntService:
         self._chercher_objet = chercher_objet
         self._abonnement_repo = abonnement_repo
         self._formule_repo = formule_repo
+        self._emprunt_repo = emprunt_repo
+
+    def _lire_emprunts(self):
+        if self._emprunt_repo is not None:
+            return self._emprunt_repo.lister()
+        return self._emprunts
+
+    def objet_est_emprunte(self, id_objet):
+        return any(
+            emprunt.date_retour is None
+            for emprunt in self.lister_emprunts(id_objet=id_objet)
+        )
 
     def _obtenir_objet(self, id_objet):
         if self._chercher_objet is None:
@@ -91,7 +103,7 @@ class EmpruntService:
         avoir un abonnement valide, sans retard et sous sa limite d'emprunts.
         """
 
-        if objet.statut != StatutObjet.DISPONIBLE:
+        if objet.statut != StatutObjet.DISPONIBLE or self.objet_est_emprunte(objet.id_objet):
             raise ValueError("Cet objet est indisponible.")
 
         if objet.etat not in ETATS_PRETABLES:
@@ -113,12 +125,15 @@ class EmpruntService:
             id_membre=membre.id_membre,
         )
 
-        self._emprunts.append(emprunt)
+        if self._emprunt_repo is not None:
+            self._emprunt_repo.enregistrer(emprunt)
+        else:
+            self._emprunts.append(emprunt)
         objet.statut = StatutObjet.INDISPONIBLE
         return emprunt
 
     def trouver_emprunt(self, id_emprunt):
-        for emprunt in self._emprunts:
+        for emprunt in self._lire_emprunts():
             if emprunt.id == id_emprunt:
                 return emprunt
 
@@ -140,6 +155,11 @@ class EmpruntService:
             raise ValueError("Le retour précède la date de début du prêt.")
 
         emprunt.enregistrer_retour(date_du_retour)
+        emprunt.etat_retour = etat
+        emprunt.update_at = datetime.today()
+        if self._emprunt_repo is not None:
+            self._emprunt_repo.enregistrer(emprunt)
+
         objet.etat = etat
 
         if etat in ETATS_PRETABLES and not reservation_bloquante:
@@ -153,7 +173,7 @@ class EmpruntService:
         self, statut=None, id_membre=None, id_objet=None, date_du_jour=None
     ):
         resultats = []
-        for emprunt in self._emprunts:
+        for emprunt in self._lire_emprunts():
             if id_membre is not None and emprunt.id_membre != id_membre:
                 continue
             if id_objet is not None and id_objet not in emprunt.ids_objets:
@@ -180,4 +200,7 @@ class EmpruntService:
 
         emprunt.date_prevu_retour += timedelta(days=7)
         emprunt.a_ete_prolonge = True
+        emprunt.update_at = datetime.today()
+        if self._emprunt_repo is not None:
+            self._emprunt_repo.enregistrer(emprunt)
         return emprunt

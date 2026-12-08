@@ -6,19 +6,20 @@ from Enums.StatutObjet import StatutObjet
 
 
 class Emprunt:
-    def __init__(self,id_emprunt,date_debut,date_prevu_retour,date_retour,id_benevole,ids_objets,id_membre):
+    def __init__(self, id_emprunt, date_debut, date_prevu_retour, date_retour,id_benevole, ids_objets, id_membre, *, create_at=None, update_at=None):
         self.__id_emprunt = id_emprunt
         self.__date_debut = date_debut
         self.__date_prevu_retour = date_prevu_retour
         self.__date_retour = date_retour
         self.a_ete_prolonge = False
+        self.etat_retour = None
         self.__id_benevole = id_benevole
         self.__ids_objets = ids_objets
         self.__caution_restituer = None
         self.__status_emprunt = StatutEmprunt.EN_COURS
         self.__id_membre = id_membre
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else self.__create_at
 
     @property
     def id(self) -> str:
