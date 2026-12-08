@@ -6,6 +6,7 @@ from Enums.StatutAbonnement import StatutAbonnement
 from Enums.StatutEmprunt import StatutEmprunt
 from Enums.StatutObjet import StatutObjet
 from Models.Emprunt import Emprunt
+from Services.auth_service import AuthService
 
 
 ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
@@ -13,7 +14,7 @@ ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 
 class EmpruntService:
     def __init__(
-        self, *, membre_repo=None, chercher_objet=None,
+        self, *, auth_service: AuthService, membre_repo=None, chercher_objet=None,
         abonnement_repo=None, formule_repo=None, emprunt_repo=None,
     ):
         if (abonnement_repo is None) != (formule_repo is None):
@@ -25,6 +26,7 @@ class EmpruntService:
         self._abonnement_repo = abonnement_repo
         self._formule_repo = formule_repo
         self._emprunt_repo = emprunt_repo
+        self._auth_service = auth_service
 
     def _lire_emprunts(self):
         if self._emprunt_repo is not None:
@@ -46,7 +48,7 @@ class EmpruntService:
             raise ValueError("Objet introuvable.")
         return objet
 
-    def creer_emprunt_par_ids(self, id_membre, id_objet, id_benevole, date_debut=None):
+    def creer_emprunt_par_ids(self, id_membre, id_objet, id_session, date_debut=None):
         if self._membre_repo is None:
             raise ValueError("Le dépôt des membres n'est pas configuré.")
 
@@ -55,7 +57,7 @@ class EmpruntService:
 
         membre = self._membre_repo.get_by_id(id_membre)
         objet = self._obtenir_objet(id_objet)
-        return self.creer_emprunt(membre, objet, id_benevole, date_debut)
+        return self.creer_emprunt(membre, objet, id_session, date_debut)
 
     def enregistrer_retour_par_ids(
         self, id_emprunt, id_objet, nouvel_etat, date_du_retour=None,
@@ -91,12 +93,13 @@ class EmpruntService:
         if objets_empruntes >= formule.nbr_emprunts_possible:
             raise ValueError("Le membre a atteint sa limite d'emprunts.")
 
-    def creer_emprunt(self, membre, objet, id_benevole, date_debut=None):
+    def creer_emprunt(self, membre, objet, id_session: str, date_debut=None):
 
         """
-        PRE : Le membre, l'objet et l'identifiant du bénévole sont fournis.
+        PRE : Le membre, l'objet et l'identifiant de la session active sont fournis.
         Si la date de début est absente, le prêt commence aujourd'hui.
         POST : Enregistre et renvoie le prêt avec une échéance à sept jours.
+        Le prêt conserve l'identifiant de l'utilisateur connecté.
         L'objet devient indisponible. S'il est déjà indisponible ou dans
         un état non prêtable, la méthode lève ValueError. Quand les dépôts
         d'abonnements et de formules sont fournis, le membre doit aussi
@@ -115,12 +118,14 @@ class EmpruntService:
         if self._abonnement_repo is not None:
             self._verifier_membre(membre.id_membre, date_debut)
 
+        benevole = self._auth_service.get_authenticated_user(id_session)
+
         emprunt = Emprunt(
             id_emprunt=str(uuid4()),
             date_debut=date_debut,
             date_prevu_retour=date_debut + timedelta(days=7),
             date_retour=None,
-            id_benevole=id_benevole,
+            id_benevole=benevole.id_user,
             ids_objets=[objet.id_objet],
             id_membre=membre.id_membre,
         )
