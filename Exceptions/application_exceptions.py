@@ -47,6 +47,13 @@ class StorageException(ApplicationException):
 class JsonFormatException(StorageException):
     """Levée lorsque le fichier JSON est vide, corrompu ou mal formaté."""
 
+class MembreAlreadyExistsException(Exception):
+    """Levée lorsqu'un membre existe déjà (même identifiant, e-mail ou matricule)."""
+
+
+class MembreNotFoundException(Exception):
+    """Levée lorsqu'un membre recherché est introuvable."""
+
 class AbonnementAlreadyExistsException(Exception):
     """Levée lorsqu'une formule ou un abonnement existe déjà avec cet identifiant."""
 
@@ -59,4 +66,7 @@ class MembreNotFoundException(Exception):
 
 class MembreAlreadyExistsException(Exception):
     """Levée lorsqu'un membre existe déjà (même identifiant ou e-mail)."""
+
+class ObjetNotFound(Exception):
+    """ levé lorsque l'objet n'existe pas"""
 
