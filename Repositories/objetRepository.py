@@ -71,4 +71,49 @@ class objetRepository:
             if o.id_objet == value:
                 return o
 
-        raise ObjetNotFoundException("Objet introuvable.")  # Ou votre exception générique si ObjetNotFoundException n'existe pas encore
+        raise ObjetNotFound("Objet introuvable.")
+
+
+    def find_objet_by_type(self,id_type_objet) -> Objet:
+        try:
+            value = int(id_type_objet)
+        except (ValueError, TypeError):
+            raise ValidationException("L'id du type de l'objet introuvable.")
+
+        if value <= 0:
+            raise ValidationException("L'id du type doit être supérieur a 1.")
+
+        liste_objets = self.charger_objets()
+        for o in liste_objets:
+            if o.id_type_objet == value:
+                return o
+
+        raise ObjetNotFound("Objet introuvable.")
+
+
+    def find_objet_by_mat_benevole(self,mat_benevole) -> Objet:
+        try:
+            value = int(mat_benevole)
+        except (ValueError, TypeError):
+            raise ValidationException("Le matricule du benevole qui a créé l'objet existe pas ou c'est pas le bon mat.")
+
+        if value <= 0:
+            raise ValidationException("l'id du benevole doit être superieur a  1")
+
+
+        liste_objets = self.charger_objets()
+        for o in liste_objets:
+            if o.mat_benevole == value:
+                return o
+
+        raise ObjetNotFound("Objet introuvable.")
+
+repo = objetRepository()
+objet = repo.find_objet_by_id(1)
+print(objet.nom,objet.statut)
+
+objets = repo.find_objet_by_type(35)
+print(objets.nom,objets.statut)
+
+obj = repo.find_objet_by_mat_benevole(4)
+print(obj.nom,obj.statut)
