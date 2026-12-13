@@ -1,35 +1,27 @@
-import os
+
 from Models.Objet import Objet
 from Enums.StatutObjet import StatutObjet
+from Repositories.objetRepository import objetRepository
+from Exceptions.application_exceptions import  *
 
+repo = objetRepository()
 liste_catalogues = []
 liste_catalogues_retires = []
 
 def charger_catalogue():
-    if not os.path.exists("catalogue.txt"):
-        print("aucun fichier membre existant")
-        return
-    with open("catalogue.txt","r") as fichier:
-        for li in fichier:
-            ligne = li.strip().split(";")
-            if len(ligne) == 7:
-                catalogue  = Objet(int(ligne[0]), ligne[1],ligne[2],ligne[3],ligne[4])
-                #catalogue.etat = EtatObjet(ligne[5])  a implementer quandnje reviendrai pour agir sur l'etat d' un objet cet a dire d'ici peu
-                catalogue.statut = ligne[6]
-            liste_catalogues.append(catalogue)
+    global liste_catalogues
+    liste_catalogues = repo.charger_objets()
+
 
 def sauvegarder_catalogue():
-    with open("catalogue.txt","w") as fichier:
-        for i in liste_catalogues:
-            fichier.write(f"{i.id_objet};{i.nom};{i.description};{i.mat_benevole};{i.id_type_objet};{i.etat};{i.statut}\n")
+    repo.sauvegarder_objets(liste_catalogues)
 
 
 def ajouter_objet(id_objet,nom,description,mat_benevole,id_type_objet):
 
-    if os.path.exists('catalogue.txt'):
-        for m in liste_catalogues:
-            if m.id_objet == id_objet:
-                raise ValueError("un objet existe déja avec le même id le même id ")
+    for m in liste_catalogues:
+        if m.id_objet == id_objet:
+            raise ValueError("un objet existe déja avec le même id le même id ")
     nouveau_objet = Objet(id_objet,nom,description,mat_benevole,id_type_objet)
     liste_catalogues.append(nouveau_objet)
     sauvegarder_catalogue()
@@ -95,18 +87,20 @@ def modifier_disponnibilite_objet(id):
     valeur = input("entrer disponnible ou indisponible : ").strip().lower()
 
     for i in liste_catalogues:
-        if i.id_objet == id:
-            if valeur == "indisponible":
+        if i.id_objet == int(id):
+            if valeur == "indisponnible":
                 i.statut = StatutObjet.INDISPONIBLE
                 sauvegarder_catalogue()
                 print("STATUT MODIFIE INDISPONIBLE")
-            elif valeur == "disponible":
+            elif valeur == "disponnible":
                 i.statut = StatutObjet.DISPONIBLE
                 sauvegarder_catalogue()
                 print("STATUT MODIFIE DISPONIBLE")
             else:
                 print ("impossible d'interpreter la valeur entrer ou alors elle n'existe pas")
+            return
 
+    raise ObjetNotFound ("objet introuvable dans le catalogue")
 
 """
 quelque petit details a modifier pour qu'il soit a présent complet 
@@ -124,15 +118,19 @@ def retirer_objet(id):
 
 
 
+
+#ajouter_objet(1,"echec","jeux de sociétécé",4,35)
+
 charger_catalogue()
 
 afficher_liste_catalogue()
 
-#modifier_objet(5)
+#modifier_objet(1)
 
-#verifier_disponibilite_objet(6)
+#verifier_disponibilite_objet(1)
 #verifier_disponibilite_objet(5)
 
-#modifier_disponnibilite_objet(5)
-retirer_objet(5)
+#modifier_disponnibilite_objet(1)
+#retirer_objet(5)
+
 
