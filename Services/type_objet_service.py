@@ -16,8 +16,9 @@ def sauvegarder_type():
 def creer_type(id_type_objet,titre,description,piece_manquante_possible,id_administrateur):
 
     for m in liste_type_objet:
-        if m.id_type_objet == id_type_objet:
+        if m.id_type_objet == id_type_objet or m.titre == titre:
             raise ValueError("ce type d'objet existe déja pas la peine de le créer 2 fois ")
+
     nouveau_type = Type_Objet(id_type_objet,titre,description,piece_manquante_possible,id_administrateur)
     liste_type_objet.append(nouveau_type)
     sauvegarder_type()
