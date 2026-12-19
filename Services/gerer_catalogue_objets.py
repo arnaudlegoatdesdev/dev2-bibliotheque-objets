@@ -18,6 +18,7 @@ def sauvegarder_catalogue():
 
 
 def ajouter_objet(id_objet,nom,description,mat_benevole,id_type_objet):
+    charger_catalogue()
 
     for m in liste_catalogues:
         if m.id_objet == id_objet:
@@ -28,6 +29,7 @@ def ajouter_objet(id_objet,nom,description,mat_benevole,id_type_objet):
     return nouveau_objet
 
 def afficher_liste_catalogue():
+    charger_catalogue()
     if not liste_catalogues:
         print(" la liste de catalogue est vide pour le moment")
         return
@@ -44,6 +46,7 @@ def afficher_liste_catalogue():
         print(f"ID : {id} {nom} {etat} {statut} {description} {mat_benevole} {id_type_objet}")
 
 def modifier_objet(id):
+    charger_catalogue()
     objet_a_modifier = ""
     objet_trouve = False
 
@@ -73,6 +76,7 @@ def modifier_objet(id):
 
 
 def verifier_disponibilite_objet(id):
+    charger_catalogue()
     for ob in liste_catalogues:
         if str(ob.id_objet) == str(id):
             print("\n pour l objet " + str(id) + " le statut est " + ob.statut)
@@ -83,6 +87,7 @@ def verifier_disponibilite_objet(id):
 
 
 def modifier_disponnibilite_objet(id):
+    charger_catalogue()
     print ("l'objet a modifier est disponnible ou insdisponnible")
     valeur = input("entrer disponnible ou indisponible : ").strip().lower()
 
@@ -106,6 +111,7 @@ def modifier_disponnibilite_objet(id):
 quelque petit details a modifier pour qu'il soit a présent complet 
 """
 def retirer_objet(id):
+    charger_catalogue()
     for ob in liste_catalogues:
         if ob.id_objet == int(id):
             liste_catalogues_retires.append(ob)
@@ -117,20 +123,5 @@ def retirer_objet(id):
     print("l'objet n'a pas été trouvé ou a déjà été rétiré")
 
 
-
-
-#ajouter_objet(1,"echec","jeux de sociétécé",4,35)
-
-charger_catalogue()
-
-afficher_liste_catalogue()
-
-#modifier_objet(1)
-
-#verifier_disponibilite_objet(1)
-#verifier_disponibilite_objet(5)
-
-#modifier_disponnibilite_objet(1)
-#retirer_objet(5)
-
-
+if __name__ == "__main__":
+    afficher_liste_catalogue()

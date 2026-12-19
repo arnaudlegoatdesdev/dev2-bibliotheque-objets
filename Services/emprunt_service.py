@@ -17,13 +17,18 @@ class EmpruntService:
     def __init__(
         self, *, auth_service: AuthService, membre_repo=None, chercher_objet=None,
         abonnement_repo=None, formule_repo=None, emprunt_repo=None,
+        sauvegarder_objet=None,
     ):
         if (abonnement_repo is None) != (formule_repo is None):
             raise ValueError("Il faut fournir les dépôts des abonnements et des formules.")
 
+        if sauvegarder_objet is not None and emprunt_repo is None:
+            raise ValueError("Il faut aussi fournir le dépot des emprunts.")
+
         self._emprunts = []
         self._membre_repo = membre_repo
         self._chercher_objet = chercher_objet
+        self._sauvegarder_objet = sauvegarder_objet
         self._abonnement_repo = abonnement_repo
         self._formule_repo = formule_repo
         self._emprunt_repo = emprunt_repo
@@ -33,6 +38,30 @@ class EmpruntService:
         if self._emprunt_repo is not None:
             return self._emprunt_repo.lister()
         return self._emprunts
+
+    def _enregistrer_avec_objet(self, emprunt, objet, etat, statut):
+        ancien_etat = objet.etat
+        ancien_statut = objet.statut
+        objet.etat = etat
+        objet.statut = statut
+
+        catalogue_modifie = False
+        try:
+            if self._sauvegarder_objet is not None:
+                self._sauvegarder_objet(objet)
+                catalogue_modifie = True
+
+            if self._emprunt_repo is not None:
+                self._emprunt_repo.enregistrer(emprunt)
+            elif emprunt.date_retour is None:
+                self._emprunts.append(emprunt)
+        except Exception:
+            # Si l'écriture du prêt échoue, remettre le catalogue comme avant.
+            objet.etat = ancien_etat
+            objet.statut = ancien_statut
+            if catalogue_modifie:
+                self._sauvegarder_objet(objet)
+            raise
 
     def objet_est_emprunte(self, id_objet):
         return any(
@@ -140,11 +169,7 @@ class EmpruntService:
             id_membre=membre.id_membre,
         )
 
-        if self._emprunt_repo is not None:
-            self._emprunt_repo.enregistrer(emprunt)
-        else:
-            self._emprunts.append(emprunt)
-        objet.statut = StatutObjet.INDISPONIBLE
+        self._enregistrer_avec_objet(emprunt, objet, objet.etat, StatutObjet.INDISPONIBLE)
         return emprunt
 
     def trouver_emprunt(self, id_emprunt):
@@ -172,16 +197,13 @@ class EmpruntService:
         emprunt.enregistrer_retour(date_du_retour)
         emprunt.etat_retour = etat
         emprunt.update_at = datetime.today()
-        if self._emprunt_repo is not None:
-            self._emprunt_repo.enregistrer(emprunt)
-
-        objet.etat = etat
 
         if etat in ETATS_PRETABLES and not reservation_bloquante:
-            objet.statut = StatutObjet.DISPONIBLE
+            statut = StatutObjet.DISPONIBLE
         else:
-            objet.statut = StatutObjet.INDISPONIBLE
+            statut = StatutObjet.INDISPONIBLE
 
+        self._enregistrer_avec_objet(emprunt, objet, etat, statut)
         return emprunt
 
     def lister_emprunts(

@@ -1,5 +1,8 @@
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from Enums.EtatObjet import EtatObjet
 from Exceptions.application_exceptions import *
 from Models.Objet import Objet
 from Enums.StatutObjet import StatutObjet
@@ -7,22 +10,39 @@ from Enums.StatutObjet import StatutObjet
 
 
 class objetRepository:
-    def __init__(self, file_path: Path = Path("../data/catalogue_objet.json")) -> None:
+    def __init__(self, file_path: Path = Path("data/catalogue_objet.json")) -> None:
         self._file_path = Path(file_path)
 
-    def charger_objets(self) -> list[Objet]:
-        # Si le fichier n'existe pas encore, on retourne une liste vide
-        if not self._file_path.exists():
-            return []
-
-        with open(self._file_path, "r", encoding="utf-8") as fichier:
-            try:
+    def _lire(self):
+        try:
+            with self._file_path.open(encoding="utf-8") as fichier:
                 donnees = json.load(fichier)
-            except json.JSONDecodeError:
-                return []
+        except FileNotFoundError:
+            return []
+        except (json.JSONDecodeError, UnicodeError) as exc:
+            raise JsonFormatException("Le catalogue est mal formater.") from exc
 
+        if not isinstance(donnees, list) or not all(isinstance(d, dict) for d in donnees):
+            raise JsonFormatException("Le catalogue doit contenir une liste d'objets.")
+        return donnees
+
+    def _ecrire(self, donnees):
+        self._file_path.parent.mkdir(parents=True, exist_ok=True)
+        temporaire = None
+        try:
+            with NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self._file_path.parent, delete=False,
+            ) as fichier:
+                temporaire = Path(fichier.name)
+                json.dump(donnees, fichier, indent=4, ensure_ascii=False)
+            temporaire.replace(self._file_path)
+        finally:
+            if temporaire is not None:
+                temporaire.unlink(missing_ok=True)
+
+    def charger_objets(self) -> list[Objet]:
         liste_objets = []
-        for d in donnees:
+        for d in self._lire():
             objet = Objet(
                 int(d["id_objet"]),
                 d["nom"],
@@ -30,14 +50,14 @@ class objetRepository:
                 d["mat_benevole"],
                 d["id_type_objet"]
             )
+            if "etat" in d:
+                objet.etat = EtatObjet(d["etat"])
             if "statut" in d:
                 objet.statut = StatutObjet(d["statut"])
             liste_objets.append(objet)
         return liste_objets
 
     def sauvegarder_objets(self, liste_objets: list[Objet]) -> None:
-        self._file_path.parent.mkdir(parents=True, exist_ok=True)
-
         donnees = []
         for o in liste_objets:
             # Gère la conversion proprement si statut/etat sont des Enums ou des strings
@@ -54,8 +74,17 @@ class objetRepository:
                 "statut": statut_val
             })
 
-        with open(self._file_path, "w", encoding="utf-8") as fichier:
-            json.dump(donnees, fichier, indent=4, ensure_ascii=False)
+        self._ecrire(donnees)
+
+    def sauvegarder_objet(self, objet: Objet) -> None:
+        donnees = self._lire()
+        for ligne in donnees:
+            if int(ligne["id_objet"]) == int(objet.id_objet):
+                ligne["etat"] = objet.etat.value
+                ligne["statut"] = objet.statut.value
+                self._ecrire(donnees)
+                return
+        raise ObjetNotFound("Objet introuvable.")
 
     def find_objet_by_id(self, id_objet) -> Objet:
         try:
@@ -107,13 +136,3 @@ class objetRepository:
                 return o
 
         raise ObjetNotFound("Objet introuvable.")
-
-repo = objetRepository()
-objet = repo.find_objet_by_id(1)
-print(objet.nom,objet.statut)
-
-objets = repo.find_objet_by_type(35)
-print(objets.nom,objets.statut)
-
-obj = repo.find_objet_by_mat_benevole(4)
-print(obj.nom,obj.statut)

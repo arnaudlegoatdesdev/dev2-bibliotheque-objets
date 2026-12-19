@@ -6,6 +6,7 @@ from pathlib import Path
 from Exceptions.application_exceptions import ApplicationException
 from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
+from Services.emprunt_service import EmpruntService
 from Services.formule_abonnement_service import FormuleAbonnementService
 from Services.membre_service import MembreService
 from Services.password_hasher import PasswordHasher
@@ -16,6 +17,8 @@ from UI.TUI.textual_app.app import BibliothequeTextualApp
 from Repositories.abonnement_repository import AbonnementRepository
 from Repositories.formule_abonnement_repository import FormuleAbonnementRepository
 from Repositories.membre_Repository import MembreRepository
+from Repositories.emprunt_repository import EmpruntRepository
+from Repositories.objetRepository import objetRepository
 from Repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
@@ -81,7 +84,7 @@ def build_textual_app(
         auth_service=auth_service,
     )
 
-    return BibliothequeTextualApp(
+    app = BibliothequeTextualApp(
         user_service=user_service,
         auth_service=auth_service,
         password_service=password_service,
@@ -89,6 +92,18 @@ def build_textual_app(
         formule_service=formule_service,
         abonnement_service=abonnement_service,
     )
+
+    catalogue = objetRepository()
+    app.emprunt_service = EmpruntService(
+        auth_service=auth_service,
+        membre_repo=membre_repository,
+        chercher_objet=catalogue.find_objet_by_id,
+        sauvegarder_objet=catalogue.sauvegarder_objet,
+        abonnement_repo=abonnement_repository,
+        formule_repo=formule_repository,
+        emprunt_repo=EmpruntRepository(),
+    )
+    return app
 
 
 def main() -> int:
