@@ -2,14 +2,14 @@ from datetime import date, datetime
 
 
 class Formules_Abonnement:
-    def __init__(self,id_type_abonnement,titre,prix_abonnement,nbr_emprunts_possible,matricule_admin):
+    def __init__(self,id_type_abonnement,titre,prix_abonnement,nbr_emprunts_possible,matricule_admin,create_at: datetime | None = None,update_at: datetime | None = None):
         self.__id_type_abonnement = id_type_abonnement
         self.__titre = titre
         self.__prix_abonnement = prix_abonnement
         self.__nbr_emprunts_possible = nbr_emprunts_possible
         self.__matricule_admin = matricule_admin
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
     def id_type_abonnement(self) -> str:

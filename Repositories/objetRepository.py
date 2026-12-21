@@ -1,138 +1,302 @@
-import json
-from pathlib import Path
-from tempfile import NamedTemporaryFile
-
 from Enums.EtatObjet import EtatObjet
 from Exceptions.application_exceptions import *
 from Models.Objet import Objet
 from Enums.StatutObjet import StatutObjet
 
+import json
+import os
+import tempfile
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
 
 
-class objetRepository:
-    def __init__(self, file_path: Path = Path("data/catalogue_objet.json")) -> None:
-        self._file_path = Path(file_path)
 
-    def _lire(self):
-        try:
-            with self._file_path.open(encoding="utf-8") as fichier:
-                donnees = json.load(fichier)
-        except FileNotFoundError:
-            return []
-        except (json.JSONDecodeError, UnicodeError) as exc:
-            raise JsonFormatException("Le catalogue est mal formater.") from exc
+def _serialize_date_or_datetime(value: Any) -> Any:
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value
 
-        if not isinstance(donnees, list) or not all(isinstance(d, dict) for d in donnees):
-            raise JsonFormatException("Le catalogue doit contenir une liste d'objets.")
-        return donnees
 
-    def _ecrire(self, donnees):
-        self._file_path.parent.mkdir(parents=True, exist_ok=True)
-        temporaire = None
-        try:
-            with NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=self._file_path.parent, delete=False,
-            ) as fichier:
-                temporaire = Path(fichier.name)
-                json.dump(donnees, fichier, indent=4, ensure_ascii=False)
-            temporaire.replace(self._file_path)
-        finally:
-            if temporaire is not None:
-                temporaire.unlink(missing_ok=True)
+def _parse_enum(enum_cls: Any, raw_value: Any, default: Any) -> Any:
+    if isinstance(raw_value, enum_cls):
+        return raw_value
+    if raw_value is None:
+        return default
+    text = str(raw_value).strip()
+    for member in enum_cls:
+        if member.value == text or member.name == text:
+            return member
+    return enum_cls(text)
 
-    def charger_objets(self) -> list[Objet]:
-        liste_objets = []
-        for d in self._lire():
-            objet = Objet(
-                int(d["id_objet"]),
-                d["nom"],
-                d["description"],
-                d["mat_benevole"],
-                d["id_type_objet"]
+
+def _parse_datetime(raw_value: Any) -> datetime | None:
+    if raw_value is None:
+        return None
+    if isinstance(raw_value, datetime):
+        return raw_value
+    if isinstance(raw_value, str) and raw_value.strip():
+        return datetime.fromisoformat(raw_value.strip())
+    raise ValueError("Format de date/heure invalide.")
+
+
+class ObjetRepository:
+    """Dépôt JSON pour le catalogue d'objets (`Objet`)."""
+
+    REQUIRED_KEYS = {
+        "id_objet",
+        "nom",
+        "description",
+        "mat_benevole",
+        "id_type_objet",
+        "id_categorie_valeur",
+    }
+
+    def __init__(self, file_path: str | Path = Path("data/catalogue_objet.json")) -> None:
+        if not file_path or not str(file_path).strip():
+            raise ValidationException(
+                "Le chemin du fichier JSON du catalogue d'objets est invalide."
             )
-            if "etat" in d:
-                objet.etat = EtatObjet(d["etat"])
-            if "statut" in d:
-                objet.statut = StatutObjet(d["statut"])
-            liste_objets.append(objet)
-        return liste_objets
+        self._file_path: Path = Path(file_path)
+        self._ensure_storage_exists()
+
+    @property
+    def file_path(self) -> Path:
+        return self._file_path
+
+    def _ensure_storage_exists(self) -> None:
+        try:
+            self._file_path.parent.mkdir(parents=True, exist_ok=True)
+            if not self._file_path.exists():
+                self._write_raw([])
+        except StorageException:
+            raise
+        except OSError as exc:
+            raise StorageException(
+                "Impossible d'initialiser le fichier du catalogue d'objets."
+            ) from exc
+
+    def _write_raw(self, raw_items: list[dict[str, Any]]) -> None:
+        temp_path: Path | None = None
+        try:
+            self._file_path.parent.mkdir(parents=True, exist_ok=True)
+            serialized = json.dumps(raw_items, indent=2, ensure_ascii=False)
+
+            fd, temp_name = tempfile.mkstemp(
+                prefix=".catalogue_",
+                suffix=".tmp",
+                dir=str(self._file_path.parent),
+            )
+            temp_path = Path(temp_name)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(serialized)
+                handle.flush()
+                os.fsync(handle.fileno())
+
+            os.replace(temp_path, self._file_path)
+        except (OSError, TypeError, ValueError) as exc:
+            if temp_path is not None and temp_path.exists():
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    pass
+            raise StorageException(
+                "Erreur lors de l'écriture du catalogue d'objets sur le disque."
+            ) from exc
+
+    def _read_raw(self) -> list[dict[str, Any]]:
+        self._ensure_storage_exists()
+        try:
+            content = self._file_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise StorageException(
+                "Impossible de lire le fichier JSON du catalogue d'objets."
+            ) from exc
+
+        if not content.strip():
+            raise JsonFormatException("Le fichier JSON du catalogue d'objets est vide.")
+
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise JsonFormatException(
+                "Le fichier JSON du catalogue d'objets est mal formaté."
+            ) from exc
+
+        if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+            raise JsonFormatException(
+                "La structure du fichier JSON du catalogue d'objets est invalide."
+            )
+
+        return data
+
+    def _serialize(self, objet: Objet) -> dict[str, Any]:
+        if not isinstance(objet, Objet):
+            raise ValidationException(
+                "L'objet fourni n'est pas une instance valide de Objet."
+            )
+        statut_val = (
+            objet.statut.value if hasattr(objet.statut, "value") else str(objet.statut)
+        )
+        etat_val = objet.etat.value if hasattr(objet.etat, "value") else str(objet.etat)
+        return {
+            "id_objet": objet.id_objet,
+            "nom": objet.nom,
+            "description": objet.description,
+            "mat_benevole": objet.mat_benevole,
+            "id_type_objet": objet.id_type_objet,
+            "id_categorie_valeur": objet.id_categorie_valeur,
+            "etat": etat_val,
+            "statut": statut_val,
+            "create_at": _serialize_date_or_datetime(objet.create_at),
+            "update_at": _serialize_date_or_datetime(objet.update_at),
+        }
+
+    def _deserialize(self, raw: dict[str, Any]) -> Objet:
+        if not self.REQUIRED_KEYS.issubset(raw.keys()):
+            raise JsonFormatException("Un objet est incomplet dans le JSON.")
+
+        try:
+            etat = _parse_enum(EtatObjet, raw.get("etat"), EtatObjet.BON_ETAT)
+            statut = _parse_enum(StatutObjet, raw.get("statut"), StatutObjet.DISPONIBLE)
+            create_dt = _parse_datetime(raw.get("create_at"))
+            update_dt = _parse_datetime(raw.get("update_at"))
+
+            return Objet(
+                id_objet=self._parse_positive_int(raw["id_objet"], "L'id de l'objet"),
+                nom=str(raw["nom"]),
+                description=str(raw["description"]),
+                mat_benevole=str(raw["mat_benevole"]).strip(),
+                id_type_objet=self._parse_positive_int(
+                    raw["id_type_objet"], "L'id du type de l'objet"
+                ),
+                id_categorie_valeur=self._parse_positive_int(
+                    raw["id_categorie_valeur"], "L'id de la catégorie de valeur"
+                ),
+                etat=etat,
+                statut=statut,
+                create_at=create_dt,
+                update_at=update_dt,
+            )
+        except (ValueError, TypeError, ValidationException) as exc:
+            raise JsonFormatException("Impossible de désérialiser un objet.") from exc
+
+    @staticmethod
+    def _parse_positive_int(value: Any, label: str) -> int:
+        if isinstance(value, bool):
+            raise ValidationException(f"{label} est invalide.")
+        try:
+            parsed = int(value)
+        except (ValueError, TypeError) as exc:
+            raise ValidationException(f"{label} est invalide.") from exc
+        if parsed <= 0:
+            raise ValidationException(f"{label} doit être supérieur à 0.")
+        return parsed
+
+    def list_all(self) -> list[Objet]:
+        return [self._deserialize(item) for item in self._read_raw()]
+
+    def get_by_id(self, id_objet: Any) -> Objet:
+        target = self._parse_positive_int(id_objet, "L'id de l'objet")
+        for objet in self.list_all():
+            if int(objet.id_objet) == target:
+                return objet
+        raise ObjetNotFound("Objet introuvable.")
+
+    def add(self, objet: Objet) -> Objet:
+        serialized = self._serialize(objet)
+        target_id = self._parse_positive_int(objet.id_objet, "L'id de l'objet")
+        self._parse_positive_int(objet.id_type_objet, "L'id du type de l'objet")
+        self._parse_positive_int(
+            objet.id_categorie_valeur, "L'id de la catégorie de valeur"
+        )
+        if not str(objet.nom).strip():
+            raise ValidationException("Le nom de l'objet est obligatoire.")
+
+        raw_items = self._read_raw()
+        for existing in raw_items:
+            if existing.get("id_objet") == target_id:
+                raise ObjetAlreadyExistsException(
+                    f"Un objet avec l'identifiant {target_id} existe déjà."
+                )
+
+        raw_items.append(serialized)
+        self._write_raw(raw_items)
+        return objet
+
+    def update(self, objet: Objet) -> Objet:
+        serialized = self._serialize(objet)
+        target_id = self._parse_positive_int(objet.id_objet, "L'id de l'objet")
+        raw_items = self._read_raw()
+
+        for idx, existing in enumerate(raw_items):
+            existing_id = existing.get("id_objet")
+            if isinstance(existing_id, int) and not isinstance(existing_id, bool) and existing_id == target_id:
+                raw_items[idx] = serialized
+                self._write_raw(raw_items)
+                return objet
+
+        raise ObjetNotFound("Objet introuvable pour la mise à jour.")
+
+    def delete(self, id_objet: Any) -> None:
+        target_id = self._parse_positive_int(id_objet, "L'id de l'objet")
+        raw_items = self._read_raw()
+        remaining = [
+            item
+            for item in raw_items
+            if not (
+                isinstance(item.get("id_objet"), int)
+                and not isinstance(item.get("id_objet"), bool)
+                and item.get("id_objet") == target_id
+            )
+        ]
+        if len(remaining) == len(raw_items):
+            raise ObjetNotFound("Objet introuvable pour la suppression.")
+        self._write_raw(remaining)
+
+    def find_by_type(self, id_type_objet: Any) -> list[Objet]:
+        target_type = self._parse_positive_int(id_type_objet, "L'id du type de l'objet")
+        matches = [o for o in self.list_all() if int(o.id_type_objet) == target_type]
+        if not matches:
+            raise ObjetNotFound("Aucun objet trouvé pour ce type.")
+        return matches
+
+    def find_by_categorie_valeur(self, id_categorie_valeur: Any) -> list[Objet]:
+        target_cat = self._parse_positive_int(
+            id_categorie_valeur, "L'id de la catégorie de valeur"
+        )
+        matches = [
+            o for o in self.list_all() if int(o.id_categorie_valeur) == target_cat
+        ]
+        if not matches:
+            raise ObjetNotFound("Aucun objet trouvé pour cette catégorie de valeur.")
+        return matches
+
+    def find_by_mat_benevole(self, mat_benevole: Any) -> list[Objet]:
+        if mat_benevole is None or not str(mat_benevole).strip():
+            raise ValidationException("Le matricule du bénévole est invalide.")
+        target_mat = str(mat_benevole).strip().upper()
+        matches = [
+            o
+            for o in self.list_all()
+            if str(o.mat_benevole).strip().upper() == target_mat
+        ]
+        if not matches:
+            raise ObjetNotFound("Aucun objet trouvé pour ce matricule bénévole.")
+        return matches
+
+    # Compatibilité avec l'API précédente
+    def charger_objets(self) -> list[Objet]:
+        return self.list_all()
 
     def sauvegarder_objets(self, liste_objets: list[Objet]) -> None:
-        donnees = []
-        for o in liste_objets:
-            # Gère la conversion proprement si statut/etat sont des Enums ou des strings
-            statut_val = o.statut.value if hasattr(o.statut, "value") else str(o.statut)
-            etat_val = o.etat.value if hasattr(o.etat, "value") else str(o.etat)
+        self._write_raw([self._serialize(item) for item in liste_objets])
 
-            donnees.append({
-                "id_objet": o.id_objet,
-                "nom": o.nom,
-                "description": o.description,
-                "mat_benevole": o.mat_benevole,
-                "id_type_objet": o.id_type_objet,
-                "etat": etat_val,
-                "statut": statut_val
-            })
+    def find_objet_by_id(self, id_objet: Any) -> Objet:
+        return self.get_by_id(id_objet)
 
-        self._ecrire(donnees)
+    def find_objet_by_type(self, id_type_objet: Any) -> list[Objet]:
+        return self.find_by_type(id_type_objet)
 
-    def sauvegarder_objet(self, objet: Objet) -> None:
-        donnees = self._lire()
-        for ligne in donnees:
-            if int(ligne["id_objet"]) == int(objet.id_objet):
-                ligne["etat"] = objet.etat.value
-                ligne["statut"] = objet.statut.value
-                self._ecrire(donnees)
-                return
-        raise ObjetNotFound("Objet introuvable.")
-
-    def find_objet_by_id(self, id_objet) -> Objet:
-        try:
-            value = int(id_objet)
-        except (ValueError, TypeError):
-            raise ValidationException("L'id de l'objet est invalide.")
-
-        if value <= 0:
-            raise ValidationException("L'id doit être supérieur à 0.")
-
-        liste_objets = self.charger_objets()
-        for o in liste_objets:
-            if o.id_objet == value:
-                return o
-
-        raise ObjetNotFound("Objet introuvable.")
-
-
-    def find_objet_by_type(self,id_type_objet) -> Objet:
-        try:
-            value = int(id_type_objet)
-        except (ValueError, TypeError):
-            raise ValidationException("L'id du type de l'objet introuvable.")
-
-        if value <= 0:
-            raise ValidationException("L'id du type doit être supérieur a 1.")
-
-        liste_objets = self.charger_objets()
-        for o in liste_objets:
-            if o.id_type_objet == value:
-                return o
-
-        raise ObjetNotFound("Objet introuvable.")
-
-
-    def find_objet_by_mat_benevole(self,mat_benevole) -> Objet:
-        try:
-            value = int(mat_benevole)
-        except (ValueError, TypeError):
-            raise ValidationException("Le matricule du benevole qui a créé l'objet existe pas ou c'est pas le bon mat.")
-
-        if value <= 0:
-            raise ValidationException("l'id du benevole doit être superieur a  1")
-
-
-        liste_objets = self.charger_objets()
-        for o in liste_objets:
-            if o.mat_benevole == value:
-                return o
-
-        raise ObjetNotFound("Objet introuvable.")
+    def find_objet_by_mat_benevole(self, mat_benevole: Any) -> list[Objet]:
+        return self.find_by_mat_benevole(mat_benevole)

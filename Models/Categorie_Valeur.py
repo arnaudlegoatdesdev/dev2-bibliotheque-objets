@@ -1,19 +1,19 @@
 from datetime import datetime
 
 
-class Cathegorie_Valeur:
-    def __init__(self, id_cathegorie,titre,description,montant_caution,id_administrateur) -> None:
-        self.__id_cathegorie = id_cathegorie
+class Categorie_Valeur:
+    def __init__(self, id_categorie,titre,description,montant_caution,id_administrateur,create_at: datetime | None = None,update_at: datetime | None = None) -> None:
+        self.__id_categorie = id_categorie
         self.__titre = titre
         self.__description = description
         self.__montant_caution = montant_caution
         self.__id_administrateur = id_administrateur
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
-    def id_cathegorie(self) -> str:
-        return self.__id_cathegorie
+    def id_categorie(self) -> str:
+        return self.__id_categorie
 
     @property
     def titre(self) -> str:
@@ -36,8 +36,12 @@ class Cathegorie_Valeur:
         return self.__montant_caution
 
     @montant_caution.setter
-    def montant_caution(self, montant_caution) -> None:
-        self.__montant_caution = montant_caution
+    def montant_caution(self, montant_caution: int) -> None:
+        valeur = int(montant_caution)
+        if valeur < 0:
+            raise ValueError("Le montant de caution ne peut pas être négatif.")
+        self.__montant_caution = valeur
+        self.__update_at = datetime.now()
 
     @property
     def id_administrateur(self) -> str:

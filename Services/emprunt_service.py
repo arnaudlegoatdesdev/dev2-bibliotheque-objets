@@ -1,243 +1,265 @@
+from __future__ import annotations
+
 from datetime import date, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from Enums.EtatObjet import EtatObjet
 from Enums.StatutAbonnement import StatutAbonnement
-from Enums.StatutEmprunt import StatutEmprunt
 from Enums.StatutObjet import StatutObjet
 from Exceptions.application_exceptions import ValidationException
 from Models.Emprunt import Emprunt
+from Services.ObjetService import ObjetService
+from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
-
+from Services.formule_abonnement_service import FormuleAbonnementService
+from emprunt_repository import EmpruntRepository
+from objetRepository import ObjetRepository
 
 ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 
 
 class EmpruntService:
+    """Service métier pour les emprunts."""
+
     def __init__(
-        self, *, auth_service: AuthService, membre_repo=None, chercher_objet=None,
-        abonnement_repo=None, formule_repo=None, emprunt_repo=None,
-        sauvegarder_objet=None,
-    ):
-        if (abonnement_repo is None) != (formule_repo is None):
-            raise ValueError("Il faut fournir les dépôts des abonnements et des formules.")
+        self,
+        *,
+        auth_service: AuthService,
+        emprunt_repo: EmpruntRepository,
+        abonnement_service: AbonnementService,
+        formule_service: FormuleAbonnementService,
+        objet_service: Any = ObjetService,
+        objet_repo: Any = ObjetRepository,
+        duree_pret_jours: int = 7,
+        duree_prolongation_jours: int = 7,
+    ) -> None:
 
-        if sauvegarder_objet is not None and emprunt_repo is None:
-            raise ValueError("Il faut aussi fournir le dépot des emprunts.")
+        if duree_pret_jours <= 0 or duree_prolongation_jours <= 0:
+            raise ValidationException("Les durées doivent être supérieures à 0.")
 
-        self._emprunts = []
-        self._membre_repo = membre_repo
-        self._chercher_objet = chercher_objet
-        self._sauvegarder_objet = sauvegarder_objet
-        self._abonnement_repo = abonnement_repo
-        self._formule_repo = formule_repo
-        self._emprunt_repo = emprunt_repo
         self._auth_service = auth_service
+        self._emprunt_repo = emprunt_repo
+        self._abonnement_service = abonnement_service
+        self._formule_service = formule_service
+        self._objet_service = objet_service
+        self._objet_repo = objet_repo
+        self._duree_pret_jours = duree_pret_jours
+        self._duree_prolongation_jours = duree_prolongation_jours
 
-    def _lire_emprunts(self):
-        if self._emprunt_repo is not None:
-            return self._emprunt_repo.lister()
-        return self._emprunts
+    """def _a_reservation_bloquante(self, ids_objets: list[Any]) -> bool:
+        if self._reservation_repo is None:
+            return False
 
-    def _enregistrer_avec_objet(self, emprunt, objet, etat, statut):
-        ancien_etat = objet.etat
-        ancien_statut = objet.statut
-        objet.etat = etat
-        objet.statut = statut
-
-        catalogue_modifie = False
-        try:
-            if self._sauvegarder_objet is not None:
-                self._sauvegarder_objet(objet)
-                catalogue_modifie = True
-
-            if self._emprunt_repo is not None:
-                self._emprunt_repo.enregistrer(emprunt)
-            elif emprunt.date_retour is None:
-                self._emprunts.append(emprunt)
-        except Exception:
-            # Si l'écriture du prêt échoue, remettre le catalogue comme avant.
-            objet.etat = ancien_etat
-            objet.statut = ancien_statut
-            if catalogue_modifie:
-                self._sauvegarder_objet(objet)
-            raise
-
-    def objet_est_emprunte(self, id_objet):
-        return any(
-            emprunt.date_retour is None
-            for emprunt in self.lister_emprunts(id_objet=id_objet)
+        reservations = (
+            self._reservation_repo.lister()
+            if hasattr(self._reservation_repo, "lister")
+            else []
         )
+        cibles = set(ids_objets)
 
-    def _obtenir_objet(self, id_objet):
-        if self._chercher_objet is None:
-            raise ValueError("La recherche dans le catalogue n'est pas configurée.")
+        for resa in reservations:
+            statut = getattr(resa, "statut", None) or getattr(resa, "status", None)
+            statut_str = str(getattr(statut, "value", statut or "")).upper()
+            if statut_str in {"ANNULEE", "ANNULÉE", "EXPIREE", "EXPIRÉE", "CLOTUREE", "TERMINEE"}:
+                continue
 
-        objet = self._chercher_objet(id_objet)
-        if objet is None:
-            raise ValueError("Objet introuvable.")
-        return objet
+            resa_objets = getattr(resa, "ids_objets", None)
+            if resa_objets is not None and any(obj_id in cibles for obj_id in resa_objets):
+                return True
 
-    def creer_emprunt_par_ids(self, id_membre, id_objet, id_session, date_debut=None):
-        if self._membre_repo is None:
-            raise ValueError("Le dépôt des membres n'est pas configuré.")
+            id_obj = getattr(resa, "id_objet", None)
+            if id_obj in cibles:
+                return True
 
-        if self._abonnement_repo is None:
-            raise ValueError("Le contrôle des abonnements n'est pas configuré.")
+        return False"""
 
-        membre = self._membre_repo.get_by_id(id_membre)
-        objet = self._obtenir_objet(id_objet)
-        return self.creer_emprunt(membre, objet, id_session, date_debut)
+    def liste_emprunts(self) -> list[Emprunt]:
+        """Retourne la liste des emprunts stockés dans le dépôt JSON."""
+        return self._emprunt_repo.lister()
 
-    def enregistrer_retour_par_ids(
-        self, id_emprunt, id_objet, nouvel_etat, date_du_retour=None,
-        reservation_bloquante=False,
-    ):
-        objet = self._obtenir_objet(id_objet)
-        return self.enregistrer_retour(
-            id_emprunt, objet, nouvel_etat, date_du_retour, reservation_bloquante,
+    def verifier_membre(
+        self,
+        id_membre: Any,
+        nombre_objets: int,
+        date_debut: date | None = None,
+    ) -> bool:
+        """Vérifie l'abonnement unique du membre et la capacité de la formule."""
+        if (
+            not isinstance(nombre_objets, int)
+            or isinstance(nombre_objets, bool)
+            or nombre_objets <= 0
+        ):
+            raise ValidationException(
+                "Le nombre d'objets à emprunter doit être supérieur à 0."
+            )
+
+        reference = date.today() if date_debut is None else date_debut
+        abonnements = self._abonnement_service.list_abonnements()
+
+        abo = next(
+            (ab for ab in abonnements if getattr(ab, "id_membre", None) == id_membre),
+            None,
         )
+        if abo is None:
+            raise ValidationException("Le membre n'a pas d'abonnement.")
 
-    def _verifier_membre(self, id_membre, date_debut):
-        abonnements_actifs = [
-            abonnement
-            for abonnement in self._abonnement_repo.list_by_membre(id_membre)
-            if abonnement.status_abonnement == StatutAbonnement.ACTIF
-            and abonnement.date_debut <= date_debut <= abonnement.date_fin
-        ]
-        if not abonnements_actifs:
-            raise ValueError("Le membre n'a pas d'abonnement valide.")
+        if abo.status_abonnement != StatutAbonnement.ACTIF:
+            raise ValidationException("Le membre n'a pas d'abonnement actif.")
 
-        abonnement = max(abonnements_actifs, key=lambda abonnement: abonnement.date_debut)
-        formule = self._formule_repo.get_by_id(abonnement.id_type_abonnement)
+        if not (abo.date_debut <= reference <= abo.date_fin):
+            raise ValidationException("L'abonnement du membre n'est pas valide à cette date.")
+
+        formule = self._formule_service.get_formule(abo.id_type_abonnement)
+
         emprunts_en_cours = [
-            emprunt
-            for emprunt in self.lister_emprunts(id_membre=id_membre, date_du_jour=date_debut)
-            if emprunt.date_retour is None
+            e
+            for e in self.liste_emprunts(id_membre=id_membre, date_du_jour=reference)
+            if e.date_retour is None
         ]
 
-        if any(emprunt.est_en_retard(date_debut) for emprunt in emprunts_en_cours):
-            raise ValueError("Le membre a un emprunt en retard.")
+        if any(e.est_en_retard(reference) for e in emprunts_en_cours):
+            raise ValidationException("Le membre a un emprunt en retard.")
 
-        objets_empruntes = sum(len(emprunt.ids_objets) for emprunt in emprunts_en_cours)
-        if objets_empruntes >= formule.nbr_emprunts_possible:
-            raise ValueError("Le membre a atteint sa limite d'emprunts.")
+        objets_deja_empruntes = sum(len(e.ids_objets) for e in emprunts_en_cours)
+        if objets_deja_empruntes + nombre_objets > formule.nbr_emprunts_possible:
+            raise ValidationException(
+                "La formule du membre ne permet pas d'emprunter autant d'objets."
+            )
 
-    def creer_emprunt(self, membre, objet, id_session: str, date_debut=None):
+        return True
 
-        """
-        PRE : Le membre, l'objet et l'identifiant de la session active sont fournis.
-        Si la date de début est absente, le prêt commence aujourd'hui.
-        POST : Enregistre et renvoie le prêt avec une échéance à sept jours.
-        Le prêt conserve l'identifiant de l'utilisateur connecté.
-        L'objet devient indisponible. S'il est déjà indisponible ou dans
-        un état non prêtable, la méthode lève ValueError. Quand les dépôts
-        d'abonnements et de formules sont fournis, le membre doit aussi
-        avoir un abonnement valide, sans retard et sous sa limite d'emprunts.
-        """
+    def creer_emprunt(
+        self,
+        id_membre: Any,
+        ids_objets: list[Any],
+        id_session: str,
+        date_debut: date | None = None,
+    ) -> Emprunt:
+        """Crée et enregistre un emprunt après vérification du membre et des objets."""
+        if not isinstance(ids_objets, list) or not ids_objets:
+            raise ValidationException("Au moins un objet est requis pour créer un emprunt.")
 
-        if objet.statut != StatutObjet.DISPONIBLE or self.objet_est_emprunte(objet.id_objet):
-            raise ValueError("Cet objet est indisponible.")
+        debut = date.today() if date_debut is None else date_debut
 
-        if objet.etat not in ETATS_PRETABLES:
-            raise ValueError("Cet objet n'est pas en état d'être prêté.")
+        self.verifier_membre(id_membre, len(ids_objets), debut)
 
-        if date_debut is None:
-            date_debut = date.today()
-
-        if self._abonnement_repo is not None:
-            self._verifier_membre(membre.id_membre, date_debut)
+        objets = []
+        emprunts_actifs = [e for e in self.liste_emprunts() if e.date_retour is None]
+        for id_obj in ids_objets:
+            if any(id_obj in e.ids_objets for e in emprunts_actifs):
+                raise ValidationException(f"L'objet {id_obj} est déjà emprunté.")
+            if self._objet_repo is not None:
+                objet = self._objet_repo.get_by_id(id_obj)
+                if objet.statut != StatutObjet.DISPONIBLE:
+                    raise ValidationException(f"L'objet {id_obj} est indisponible.")
+                if objet.etat not in ETATS_PRETABLES:
+                    raise ValidationException(
+                        f"L'objet {id_obj} n'est pas en état d'être prêté."
+                    )
+                objets.append(objet)
 
         benevole = self._auth_service.get_authenticated_user(id_session)
-
-        raw_matricule = getattr(benevole, "matricule", None) or getattr(
+        matricule = getattr(benevole, "matricule", None) or getattr(
             benevole, "matricule_admin", None
         )
-        if not isinstance(raw_matricule, str) or not raw_matricule.strip():
+        if not isinstance(matricule, str) or not matricule.strip():
             raise ValidationException(
-                "Le matricule de l'administrateur connecté est introuvable."
+                "Le matricule de l'utilisateur connecté est introuvable."
             )
-        clean_benevol = raw_matricule.strip().upper()
 
         emprunt = Emprunt(
             id_emprunt=str(uuid4()),
-            date_debut=date_debut,
-            date_prevu_retour=date_debut + timedelta(days=7),
+            date_debut=debut,
+            date_prevu_retour=debut + timedelta(days=self._duree_pret_jours),
             date_retour=None,
-            id_benevole=clean_benevol,
-            ids_objets=[objet.id_objet],
-            id_membre=membre.id_membre,
+            id_benevole=matricule.strip().upper(),
+            ids_objets=list(ids_objets),
+            id_membre=id_membre,
         )
 
-        self._enregistrer_avec_objet(emprunt, objet, objet.etat, StatutObjet.INDISPONIBLE)
+        for objet in objets:
+            objet.statut = StatutObjet.EMPRUNTE
+            if hasattr(objet, "update_at"):
+                objet.update_at = datetime.now()
+            self._objet_repo.update(objet)
+
+        self._emprunt_repo.enregistrer(emprunt)
         return emprunt
-
-    def trouver_emprunt(self, id_emprunt):
-        for emprunt in self._lire_emprunts():
-            if emprunt.id == id_emprunt:
-                return emprunt
-
-        raise ValueError("Emprunt introuvable.")
 
     def enregistrer_retour(
-        self, id_emprunt, objet, nouvel_etat, date_du_retour=None,
-        reservation_bloquante=False,
-    ):
-        emprunt = self.trouver_emprunt(id_emprunt)
-        if objet.id_objet not in emprunt.ids_objets:
-            raise ValueError("Cet objet ne correspond pas à l'emprunt.")
+        self,
+        id_emprunt: Any,
+        nouvel_etat: EtatObjet | str,
+        date_du_retour: date | None = None,
+        caution_restituee: bool | None = None,
+    ) -> Emprunt:
+        """Enregistre le retour d'un emprunt et met à jour l'état/statut des objets."""
+
+        emprunt = self._emprunt_repo.get_by_id(id_emprunt)
+
+        if emprunt is None:
+            raise ValidationException("Emprunt introuvable.")
 
         etat = EtatObjet(nouvel_etat)
-        if date_du_retour is None:
-            date_du_retour = date.today()
+        retour = date.today() if date_du_retour is None else date_du_retour
+        if retour < emprunt.date_debut:
+            raise ValidationException("La date de retour est antérieure au début du prêt.")
 
-        if date_du_retour < emprunt.date_debut:
-            raise ValueError("Le retour précède la date de début du prêt.")
-
-        emprunt.enregistrer_retour(date_du_retour)
+        emprunt.enregistrer_retour(retour)
         emprunt.etat_retour = etat
-        emprunt.update_at = datetime.today()
+        if caution_restituee is not None:
+            emprunt.caution_restituer = caution_restituee
+        emprunt.update_at = datetime.now()
 
-        if etat in ETATS_PRETABLES and not reservation_bloquante:
-            statut = StatutObjet.DISPONIBLE
-        else:
-            statut = StatutObjet.INDISPONIBLE
+        ETATS_REMISE_DISPONIBLE = (
+            EtatObjet.BON_ETAT,
+            EtatObjet.USURE_NORMALE,
+        )
 
-        self._enregistrer_avec_objet(emprunt, objet, etat, statut)
+        if self._objet_repo is not None:
+            nouveau_statut = (
+                StatutObjet.DISPONIBLE
+                #if etat in ETATS_REMISE_DISPONIBLE and not reservation_bloquante
+                if etat in ETATS_REMISE_DISPONIBLE
+                else StatutObjet.INDISPONIBLE
+            )
+            for id_obj in emprunt.ids_objets:
+                objet = self._objet_repo.get_by_id(id_obj)
+                objet.etat = etat
+                objet.statut = nouveau_statut
+                if hasattr(objet, "update_at"):
+                    objet.update_at = datetime.now()
+                self._objet_repo.update(objet)
+
+        self._emprunt_repo.enregistrer(emprunt)
         return emprunt
 
-    def lister_emprunts(
-        self, statut=None, id_membre=None, id_objet=None, date_du_jour=None
-    ):
-        resultats = []
-        for emprunt in self._lire_emprunts():
-            if id_membre is not None and emprunt.id_membre != id_membre:
-                continue
-            if id_objet is not None and id_objet not in emprunt.ids_objets:
-                continue
+    def prolonger_emprunt(
+        self,
+        id_emprunt: Any,
+        reservation_bloquante: bool = False,
+        jours: int | None = None,
+    ) -> Emprunt:
+        """Prolonge la date de retour prévue d'un emprunt actif."""
+        emprunt = self._emprunt_repo.get_by_id(id_emprunt)
 
-            statut_actuel = emprunt.status_emprunt
-            if emprunt.est_en_retard(date_du_jour):
-                statut_actuel = StatutEmprunt.EN_RETARD
-
-            if statut is None or statut == statut_actuel:
-                resultats.append(emprunt)
-
-        return resultats
-
-    def prolonger_emprunt(self, id_emprunt, reservation_bloquante):
-        emprunt = self.trouver_emprunt(id_emprunt)
-
+        if emprunt is None:
+            raise ValidationException("Emprunt introuvable.")
         if emprunt.date_retour is not None:
-            raise ValueError("Cet emprunt a déjà été rendu.")
+            raise ValidationException("Cet emprunt a déjà été rendu.")
         if emprunt.a_ete_prolonge:
-            raise ValueError("Cet emprunt a déjà été prolongé.")
-        if reservation_bloquante:
-            raise ValueError("Une réservation empêche la prolongation.")
+            raise ValidationException("Cet emprunt a déjà été prolongé.")
+        """if reservation_bloquante:
+            raise ValidationException("Une réservation empêche la prolongation.")"""
 
-        emprunt.date_prevu_retour += timedelta(days=7)
+        ajout = self._duree_prolongation_jours if jours is None else jours
+        if ajout <= 0:
+            raise ValidationException("La durée de prolongation doit être supérieure à 0.")
+
+        emprunt.date_prevu_retour += timedelta(days=ajout)
         emprunt.a_ete_prolonge = True
-        emprunt.update_at = datetime.today()
-        if self._emprunt_repo is not None:
-            self._emprunt_repo.enregistrer(emprunt)
+        emprunt.update_at = datetime.now()
+
+        self._emprunt_repo.enregistrer(emprunt)
         return emprunt

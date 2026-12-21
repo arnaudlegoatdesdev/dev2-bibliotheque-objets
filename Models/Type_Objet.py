@@ -2,14 +2,14 @@ from datetime import datetime
 
 
 class Type_Objet:
-    def __init__(self, id_type_objet,titre,description,piece_manquante_possible,id_administrateur) -> None:
+    def __init__(self, id_type_objet,titre,description,piece_manquante_possible,id_administrateur,create_at: datetime | None = None,update_at: datetime | None = None) -> None:
         self.__id_type_objet = id_type_objet
         self.__titre = titre
         self.__description = description
         self.__piece_manquante_possible = piece_manquante_possible
         self.__id_administrateur = id_administrateur
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
     def id_type_objet(self) -> str:

@@ -3,7 +3,7 @@ from Enums.StatutUser import StatutUser
 
 
 class User:
-    def __init__(self, id_user, nom,prenom,date_naissance,email,password,telephone,image):
+    def __init__(self, id_user, nom,prenom,date_naissance,email,password,telephone,image,create_at: datetime | None = None,update_at: datetime | None = None):
         self.__id_user = id_user
         self.__nom = nom
         self.__prenom = prenom
@@ -13,8 +13,8 @@ class User:
         self.__telephone = telephone
         self.__image = image
         self.__statut = StatutUser.ACTIF
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
     def id_user(self) -> str:

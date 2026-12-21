@@ -61,12 +61,19 @@ class AbonnementAlreadyExistsException(Exception):
 class AbonnementNotFoundException(Exception):
     """Levée lorsqu'une formule ou un abonnement est introuvable."""
 
-class MembreNotFoundException(Exception):
-    """Levée lorsqu'un membre est introuvable."""
-
-class MembreAlreadyExistsException(Exception):
-    """Levée lorsqu'un membre existe déjà (même identifiant ou e-mail)."""
-
 class ObjetNotFound(Exception):
     """ levé lorsque l'objet n'existe pas"""
 
+class TypeObjetNotFound(Exception):
+    """ levé lorsque le type d'objet n'existe pas"""
+
+class CategorieValeurNotFoundException(Exception):
+    """levé lorsque la cathegorie de valeur n'existe pas"""
+
+class CategorieAlreadyExistsException(Exception):
+    """ """
+
+class TypeObjetAlreadyExistsException(Exception):
+    """ """
+class ObjetAlreadyExistsException(Exception):
+    """ """

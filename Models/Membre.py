@@ -16,6 +16,8 @@ class Membre:
         email: str,
         image: str | None,
         mat_benevole: str,
+        create_at: datetime | None = None,
+        update_at: datetime | None = None
     ) -> None:
         self.__id = id_membre
         self.__nom = nom
@@ -25,8 +27,8 @@ class Membre:
         self.__email = email
         self.__image = image
         self.__mat_benevole = mat_benevole
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
     def id_membre(self) -> str:

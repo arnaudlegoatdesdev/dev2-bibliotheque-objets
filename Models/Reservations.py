@@ -3,7 +3,7 @@ from Enums.StatutReservation import *
 
 
 class Reservations:
-    def __init__(self,id_reservation,date_reservation,date_prevu_emprunt, date_prevu_retour,id_membre,id_benevole,ids_objets):
+    def __init__(self,id_reservation,date_reservation,date_prevu_emprunt, date_prevu_retour,id_membre,id_benevole,ids_objets,create_at: datetime | None = None,update_at: datetime | None = None):
         self.__id_reservation = id_reservation
         self.__date_reservation = date_reservation
         self.__date_prevu_emprunt = date_prevu_emprunt
@@ -11,9 +11,9 @@ class Reservations:
         self.__id_membre = id_membre
         self.__id_benevole = id_benevole
         self.__ids_objets = ids_objets
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
         self.__statut = StatutReservation.CONFIRMEE
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
     def id_reservation(self) -> str:

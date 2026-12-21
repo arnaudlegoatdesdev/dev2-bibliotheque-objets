@@ -132,22 +132,33 @@ class UserService:
                 ) from exc
         raise ValidationException("La date de naissance est obligatoire et doit être valide.")
 
-    def _validate_telephone(self, telephone: Any) -> Any:
+    import re
+    from typing import Any
+
+    import re
+    from typing import Any
+
+    def _validate_telephone(self, telephone: Any) -> str:
         if isinstance(telephone, bool):
             raise ValidationException("Le numéro de téléphone est invalide.")
         if isinstance(telephone, int):
-            if telephone <= 0:
-                raise ValidationException("Le numéro de téléphone doit être positif.")
-            return telephone
-        if isinstance(telephone, str):
-            cleaned = telephone.strip()
-            if not cleaned:
-                raise ValidationException("Le numéro de téléphone est obligatoire.")
-            digits_only = re.sub(r"[\s\-\.\(\)\+]", "", cleaned)
-            if not digits_only.isdigit() or len(digits_only) < 6:
-                raise ValidationException("Le numéro de téléphone n'est pas valide.")
-            return cleaned
-        raise ValidationException("Le numéro de téléphone est obligatoire.")
+            telephone = str(telephone)
+        if not isinstance(telephone, str) or not telephone.strip():
+            raise ValidationException("Le numéro de téléphone est obligatoire.")
+        # Suppression des espaces et séparateurs
+        cleaned = re.sub(r"[\s\-\.\(\)]", "", telephone.strip())
+        # Normalisation de l'indicatif belge
+        if cleaned.startswith("+32"):
+            cleaned = "0" + cleaned[3:]
+        elif cleaned.startswith("0032"):
+            cleaned = "0" + cleaned[4:]
+        # Validation du numéro belge
+        pattern = r"^0(?:[1-9]\d{7,8})$"
+        if not re.fullmatch(pattern, cleaned):
+            raise ValidationException(
+                "Le numéro de téléphone doit respecter le format belge."
+            )
+        return cleaned
 
     def _validate_image(self, image: Any) -> str:
         return self._validate_non_empty_text(image, "image")

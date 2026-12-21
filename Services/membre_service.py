@@ -15,6 +15,16 @@ from typing import Any
 
 from Services.id_generator import next_prefixed_id
 
+_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ADRESSE_BELGE_RE = re.compile(
+    r"^(?P<rue>[A-Za-zÀ-ÖØ-öø-ÿ0-9'’.\-\s]{2,100}?)\s+"
+    r"(?P<numero>\d+[A-Za-z]?(?:[-/]\d+[A-Za-z]?)?)"
+    r"(?:\s*(?:,?\s*(?:bte|bo[iî]te|b)\s*|/)\s*(?P<boite>[A-Za-z0-9\-]+))?"
+    r"\s*,?\s+"
+    r"(?P<cp>[1-9]\d{3})\s+"
+    r"(?P<commune>[A-Za-zÀ-ÖØ-öø-ÿ'’.\-\s]{2,80})$",
+    re.IGNORECASE,
+)
 
 def _add_one_year(start_date: date) -> date:
     """Ajoute exactement 1 an en gérant le 29 février des années bissextiles."""
@@ -22,7 +32,6 @@ def _add_one_year(start_date: date) -> date:
         return start_date.replace(year=start_date.year + 1)
     except ValueError:
         return start_date.replace(month=2, day=28, year=start_date.year + 1)
-
 
 def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str:
     """Récupère et valide le matricule de l'utilisateur connecté via `session_id`."""
@@ -64,6 +73,62 @@ class MembreService:
             raise ValidationException(f"{field_label} est obligatoire.")
         return value.strip()
 
+    def validate_adresse_belge(self, adresse: Any) -> str:
+        """Valide et normalise une adresse belge. Lève TypeError si ce n'est pas un str."""
+        if not isinstance(adresse, str):
+            raise TypeError(f"L'adresse doit être une chaîne de caractères (str), reçu {type(adresse).__name__}.")
+
+        cleaned = re.sub(r"\s+", " ", adresse).strip()
+        if not cleaned:
+            raise ValueError("L'adresse ne peut pas être vide.")
+
+        match = ADRESSE_BELGE_RE.match(cleaned)
+        if not match:
+            raise ValueError(
+                "Adresse belge invalide. Format attendu : 'Rue Numéro, CodePostal Commune' (ex. : 'Rue de la Loi 16, 1000 Bruxelles')."
+            )
+
+        rue = match.group("rue").strip(" ,")
+        numero = match.group("numero").strip()
+        boite = match.group("boite")
+        cp = match.group("cp")
+        commune = match.group("commune").strip(" ,")
+
+        if not any(ch.isalpha() for ch in rue):
+            raise ValueError("Le nom de la rue doit contenir au moins une lettre.")
+
+        boite_part = f" bte {boite}" if boite else ""
+        return f"{rue} {numero}{boite_part}, {cp} {commune}"
+
+    def _validate_telephone(self, telephone: Any) -> str:
+        if isinstance(telephone, bool):
+            raise ValidationException("Le numéro de téléphone est invalide.")
+
+        if isinstance(telephone, int):
+            telephone = str(telephone)
+
+        if not isinstance(telephone, str) or not telephone.strip():
+            raise ValidationException("Le numéro de téléphone est obligatoire.")
+
+        # Suppression des espaces et séparateurs
+        cleaned = re.sub(r"[\s\-\.\(\)]", "", telephone.strip())
+
+        # Normalisation de l'indicatif belge
+        if cleaned.startswith("+32"):
+            cleaned = "0" + cleaned[3:]
+        elif cleaned.startswith("0032"):
+            cleaned = "0" + cleaned[4:]
+
+        # Validation du numéro belge
+        pattern = r"^0(?:[1-9]\d{7,8})$"
+
+        if not re.fullmatch(pattern, cleaned):
+            raise ValidationException(
+                "Le numéro de téléphone doit respecter le format belge."
+            )
+
+        return cleaned
+
     def _validate_date_debut(self, date_debut: date | str | None) -> date:
         if date_debut is None:
             return date.today()
@@ -79,6 +144,12 @@ class MembreService:
                     "La date de début doit être au format AAAA-MM-JJ."
                 ) from exc
         raise ValidationException("La date de début fournie est invalide.")
+
+    def _validate_email(self, email: Any) -> str:
+        cleaned = self._validate_non_empty_str(email, "email").lower()
+        if not _EMAIL_PATTERN.match(cleaned):
+            raise ValidationException("L'adresse e-mail fournie n'est pas valide.")
+        return cleaned
 
     def _to_dict(self, membre: Any) -> dict[str, Any]:
         tel_val = getattr(membre, "tel", None)
@@ -126,13 +197,10 @@ class MembreService:
         clean_formule_id = self._validate_non_empty_str(
             id_formule_abonnement, "La formule d'abonnement"
         )
-        clean_email = email.strip() if isinstance(email, str) and email.strip() else None
-        clean_tel = (
-            telephone.strip() if isinstance(telephone, str) and telephone.strip() else None
-        )
-        clean_adresse = (
-            adresse.strip() if isinstance(adresse, str) and adresse.strip() else None
-        )
+        clean_email = self._validate_email(email)
+        clean_tel = self._validate_telephone(telephone)
+
+        clean_adresse = self.validate_adresse_belge(adresse)
         start_dt = self._validate_date_debut(date_debut)
         end_dt = _add_one_year(start_dt)
 

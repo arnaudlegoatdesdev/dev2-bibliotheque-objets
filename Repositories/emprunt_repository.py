@@ -32,35 +32,46 @@ class EmpruntRepository:
             raise JsonFormatException("Le fichier des emprunts doit contenir une liste d'emprunts.")
         return lignes
 
+    @staticmethod
+    def _construire_emprunt(ligne: dict) -> Emprunt:
+        try:
+            date_retour = ligne.get("date_retour")
+            emprunt = Emprunt(
+                id_emprunt=ligne["id_emprunt"],
+                date_debut=date.fromisoformat(ligne["date_debut"]),
+                date_prevu_retour=date.fromisoformat(ligne["date_prevu_retour"]),
+                date_retour=date.fromisoformat(date_retour) if date_retour else None,
+                id_benevole=ligne["id_benevole"],
+                ids_objets=ligne["ids_objets"],
+                id_membre=ligne["id_membre"],
+                create_at=datetime.fromisoformat(ligne["create_at"]),
+                update_at=datetime.fromisoformat(ligne["update_at"]),
+            )
+            emprunt.status_emprunt = StatutEmprunt(ligne["statut"])
+            emprunt.a_ete_prolonge = bool(ligne.get("a_ete_prolonge", False))
+            emprunt.caution_restituer = ligne.get("caution_restituer")
+            etat_retour = ligne.get("etat_retour")
+            if etat_retour is not None:
+                emprunt.etat_retour = EtatObjet(etat_retour)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise JsonFormatException("Un emprunt enregistré est invalide.") from exc
+        return emprunt
+
     def lister(self):
-        emprunts = []
+        return [self._construire_emprunt(ligne) for ligne in self._lire()]
+
+    def get_by_id(self, id_emprunt: str) -> Emprunt | None:
+        if not isinstance(id_emprunt, str) or not id_emprunt.strip():
+            return None
+        cible = id_emprunt.strip()
         for ligne in self._lire():
-            try:
-                date_retour = ligne["date_retour"]
-                emprunt = Emprunt(
-                    id_emprunt=ligne["id_emprunt"],
-                    date_debut=date.fromisoformat(ligne["date_debut"]),
-                    date_prevu_retour=date.fromisoformat(ligne["date_prevu_retour"]),
-                    date_retour=date.fromisoformat(date_retour) if date_retour else None,
-                    id_benevole=ligne["id_benevole"],
-                    ids_objets=ligne["ids_objets"],
-                    id_membre=ligne["id_membre"],
-                    create_at=datetime.fromisoformat(ligne["create_at"]),
-                    update_at=datetime.fromisoformat(ligne["update_at"]),
-                )
-                emprunt.status_emprunt = StatutEmprunt(ligne["statut"])
-                emprunt.a_ete_prolonge = ligne["a_ete_prolonge"]
-                emprunt.caution_restituer = ligne["caution_restituer"]
-                if ligne["etat_retour"] is not None:
-                    emprunt.etat_retour = EtatObjet(ligne["etat_retour"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise JsonFormatException("Un emprunt enregistré est invalide.") from exc
-            emprunts.append(emprunt)
-        return emprunts
+            if ligne.get("id_emprunt") == cible:
+                return self._construire_emprunt(ligne)
+        return None
 
     def enregistrer(self, emprunt):
         ligne = {
-            "id_emprunt": emprunt.id,
+            "id_emprunt": emprunt.id_emprunt,
             "date_debut": emprunt.date_debut.isoformat(),
             "date_prevu_retour": emprunt.date_prevu_retour.isoformat(),
             "date_retour": emprunt.date_retour.isoformat() if emprunt.date_retour else None,
@@ -76,7 +87,7 @@ class EmpruntRepository:
         }
         lignes = self._lire()
         for index, ancienne_ligne in enumerate(lignes):
-            if ancienne_ligne["id_emprunt"] == emprunt.id:
+            if ancienne_ligne["id_emprunt"] == emprunt.id_emprunt:
                 lignes[index] = ligne
                 break
         else:

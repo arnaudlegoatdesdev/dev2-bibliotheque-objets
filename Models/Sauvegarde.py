@@ -2,15 +2,15 @@ from datetime import datetime
 
 
 class Sauvegarde:
-    def __init__(self, id_membre, titre, description,date,url,id_benevole):
+    def __init__(self, id_membre, titre, description,date,url,id_benevole,create_at: datetime | None = None,update_at: datetime | None = None):
         self.__id_membre = id_membre
         self.__titre = titre
         self.__description = description
         self.__date = date
         self.__url = url
         self.__id_benevole = id_benevole
-        self.__create_at = datetime.today()
-        self.__update_at = datetime.today()
+        self.__create_at = create_at if create_at is not None else datetime.today()
+        self.__update_at = update_at if update_at is not None else datetime.today()
 
     @property
     def id_membre(self) -> str:
