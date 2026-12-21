@@ -13,8 +13,8 @@ from Services.ObjetService import ObjetService
 from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
 from Services.formule_abonnement_service import FormuleAbonnementService
-from emprunt_repository import EmpruntRepository
-from objetRepository import ObjetRepository
+from Repositories.emprunt_repository import EmpruntRepository
+from Repositories.objetRepository import ObjetRepository
 
 ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 

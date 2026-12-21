@@ -4,22 +4,27 @@ import logging
 from pathlib import Path
 
 from Exceptions.application_exceptions import ApplicationException
+from Services.ObjetService import ObjetService
 from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
+from Services.categorie_valeur_service import CategorieValeurService
 from Services.emprunt_service import EmpruntService
 from Services.formule_abonnement_service import FormuleAbonnementService
 from Services.membre_service import MembreService
 from Services.password_hasher import PasswordHasher
 from Services.password_service import PasswordService
+from Services.type_objet_service import TypeObjetService
 from Services.user_service import UserService, ensure_default_admin
 from UI.TUI.textual_app.app import BibliothequeTextualApp
 
 from Repositories.abonnement_repository import AbonnementRepository
 from Repositories.formule_abonnement_repository import FormuleAbonnementRepository
 from Repositories.membre_Repository import MembreRepository
-from Repositories.emprunt_repository import EmpruntRepository
-from Repositories.objetRepository import objetRepository
+from Repositories.objetRepository import ObjetRepository
 from Repositories.user_repository import UserRepository
+from Repositories.categorie_valeur_repository import CategorieValeurRepository
+from Repositories.emprunt_repository import EmpruntRepository
+from Repositories.type_objet_repository import TypeObjetRepository
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +50,11 @@ def build_textual_app(
     membres_file: str | Path = Path("data/membres.json"),
     formules_file: str | Path = Path("data/formules_abonnement.json"),
     abonnements_file: str | Path = Path("data/abonnements.json"),
+    categories_valeur_file: str | Path = Path("data/categories_valeur.json"),
+    types_objet_file: str | Path = Path("data/types_objet.json"),
+    objets_file: str | Path = Path("data/objets.json"),
+    emprunts_file: str | Path = Path("data/emprunts.json"),
+    #reservations_file: str | Path = Path("data/reservations.json"),
 ) -> BibliothequeTextualApp:
     """Instancie les services, garantit l'admin par défaut et retourne l'application Textual."""
     user_repository = UserRepository(data_file)
@@ -67,6 +77,12 @@ def build_textual_app(
     membre_repository = MembreRepository(membres_file)
     formule_repository = FormuleAbonnementRepository(formules_file)
     abonnement_repository = AbonnementRepository(abonnements_file)
+    categorie_valeur_repository = CategorieValeurRepository(categories_valeur_file)
+    type_objet_repository = TypeObjetRepository(types_objet_file)
+    objet_repository = ObjetRepository(objets_file)
+    emprunt_repository = EmpruntRepository(emprunts_file)
+    #reservation_repository = ReservationRepository(reservations_file)
+
     formule_service = FormuleAbonnementService(
         formule_repo=formule_repository,
         auth_service=auth_service,
@@ -83,6 +99,28 @@ def build_textual_app(
         membre_repo=membre_repository,
         auth_service=auth_service,
     )
+    categorie_valeur_service = CategorieValeurService(
+        categorie_repo=categorie_valeur_repository,
+        auth_service=auth_service,
+    )
+    type_objet_service = TypeObjetService(
+        type_objet_repo=type_objet_repository,
+        auth_service=auth_service,
+    )
+    objet_service = ObjetService(
+        objet_repo=objet_repository,
+        type_objet_repo=type_objet_repository,
+        categorie_repo=categorie_valeur_repository,
+        auth_service=auth_service,
+    )
+    emprunt_service = EmpruntService(
+        auth_service=auth_service,
+        emprunt_repo=emprunt_repository,
+        abonnement_service=abonnement_service,
+        formule_service=formule_service,
+        objet_repo=objet_repository,
+        #reservation_repo=reservation_repository,
+    )
 
     app = BibliothequeTextualApp(
         user_service=user_service,
@@ -91,18 +129,12 @@ def build_textual_app(
         membre_service=membre_service,
         formule_service=formule_service,
         abonnement_service=abonnement_service,
+        #categorie_valeur_service=categorie_valeur_service,
+        #type_objet_service=type_objet_service,
+        #objet_service=objet_service,
+        #emprunt_service=emprunt_service,
     )
 
-    catalogue = objetRepository()
-    app.emprunt_service = EmpruntService(
-        auth_service=auth_service,
-        membre_repo=membre_repository,
-        chercher_objet=catalogue.find_objet_by_id,
-        sauvegarder_objet=catalogue.sauvegarder_objet,
-        abonnement_repo=abonnement_repository,
-        formule_repo=formule_repository,
-        emprunt_repo=EmpruntRepository(),
-    )
     return app
 
 
