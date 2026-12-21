@@ -1,7 +1,7 @@
 import json
 import os
 from contextlib import suppress
-from datetime import date
+from datetime import date, datetime, time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -40,6 +40,11 @@ class ReservationRepository:
         reservations = []
         for ligne in self._lire():
             try:
+                debut = ligne.get("heure_debut")
+                fin = ligne.get("heure_fin")
+                creation = ligne.get("create_at")
+                modification = ligne.get("update_at")
+
                 reservation = Reservations(
                     id_reservation=ligne["id_reservation"],
                     date_reservation=date.fromisoformat(ligne["date_reservation"]),
@@ -48,9 +53,12 @@ class ReservationRepository:
                     id_membre=ligne["id_membre"],
                     id_benevole=ligne["id_benevole"],
                     ids_objets=ligne["ids_objets"],
+                    statut=ligne["statut"],
+                    heure_debut=time.fromisoformat(debut) if debut is not None else None,
+                    heure_fin=time.fromisoformat(fin) if fin is not None else None,
+                    create_at=datetime.fromisoformat(creation) if creation else None,
+                    update_at=datetime.fromisoformat(modification) if modification else None,
                 )
-                if ligne["statut"] != reservation.statut.value:
-                    raise ValueError("Statut de réservation invalide.")
             except (KeyError, TypeError, ValueError) as exc:
                 raise JsonFormatException(
                     "Une réservation enregistrée est invalide."
@@ -77,6 +85,10 @@ class ReservationRepository:
             "id_benevole": reservation.id_benevole,
             "ids_objets": reservation.ids_objets,
             "statut": reservation.statut.value,
+            "heure_debut": reservation.heure_debut.isoformat() if reservation.heure_debut else None,
+            "heure_fin": reservation.heure_fin.isoformat() if reservation.heure_fin else None,
+            "create_at": reservation.create_at.isoformat(),
+            "update_at": reservation.update_at.isoformat(),
         }
 
         lignes = self._lire()

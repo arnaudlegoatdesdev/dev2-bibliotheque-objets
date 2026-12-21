@@ -1,9 +1,27 @@
-from datetime import datetime, date
-from Enums.StatutReservation import *
+from datetime import date, datetime, time
+from Enums.StatutReservation import StatutReservation
 
 
 class Reservations:
-    def __init__(self,id_reservation,date_reservation,date_prevu_emprunt, date_prevu_retour,id_membre,id_benevole,ids_objets,create_at: datetime | None = None,update_at: datetime | None = None):
+    def __init__(
+        self, id_reservation, date_reservation, date_prevu_emprunt, date_prevu_retour,
+        id_membre, id_benevole, ids_objets, create_at=None, update_at=None, *,
+        heure_debut=None, heure_fin=None, statut=StatutReservation.CONFIRMEE,
+    ):
+        if not isinstance(ids_objets, list) or not ids_objets:
+            raise ValueError("Il faut au moins un exemplaire")
+
+        if date_prevu_retour < date_prevu_emprunt:
+            raise ValueError("Le retour ne peut pas précéder le retrait")
+
+        if (heure_debut is None) != (heure_fin is None):
+            raise ValueError("Les deux heures de permanence sont nécessaires")
+
+        if heure_debut is not None and heure_debut >= heure_fin:
+            raise ValueError("La permanence doit finir après son début")
+
+        self.__heure_debut = heure_debut
+        self.__heure_fin = heure_fin
         self.__id_reservation = id_reservation
         self.__date_reservation = date_reservation
         self.__date_prevu_emprunt = date_prevu_emprunt
@@ -11,7 +29,7 @@ class Reservations:
         self.__id_membre = id_membre
         self.__id_benevole = id_benevole
         self.__ids_objets = ids_objets
-        self.__statut = StatutReservation.CONFIRMEE
+        self.__statut = StatutReservation(statut)
         self.__create_at = create_at if create_at is not None else datetime.today()
         self.__update_at = update_at if update_at is not None else datetime.today()
 
@@ -44,7 +62,7 @@ class Reservations:
         return self.__id_membre
 
     @property
-    def id_benevole(self) -> int:
+    def id_benevole(self) -> str:
         return self.__id_benevole
 
     @property
@@ -67,9 +85,26 @@ class Reservations:
     def update_at(self, valeur) -> None:
         self.__update_at = valeur
 
+    @property
+    def heure_debut(self) -> time | None:
+        return self.__heure_debut
 
+    @property
+    def heure_fin(self) -> time | None:
+        return self.__heure_fin
 
+    def est_echue(self, maintenant):
+        if self.statut != StatutReservation.CONFIRMEE:
+            return False
+        if not maintenant.date() == self.date_prevu_emprunt:
+            return maintenant.date() > self.date_prevu_emprunt
+        return self.heure_fin is not None and maintenant.time() >= self.heure_fin
 
-
-
-
+    def cloturer(self, statut, maintenant):
+        if self.statut != StatutReservation.CONFIRMEE:
+            raise ValueError("Cette réservation est déjà terminée.")
+        statut = StatutReservation(statut)
+        if statut == StatutReservation.CONFIRMEE:
+            raise ValueError("Statut invalide.")
+        self.__statut = statut
+        self.__update_at = maintenant
