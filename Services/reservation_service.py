@@ -176,3 +176,95 @@ class ReservationService:
         reservation = Reservations(id_reservation=str(uuid4()), date_reservation=maintenant.date(), date_prevu_emprunt=retrait, date_prevu_retour=retour, id_membre=membre, id_benevole=matricule, ids_objets=[exemplaire], heure_debut=heure_debut, heure_fin=heure_fin, create_at=maintenant, update_at=maintenant)
 
         return self._reservations.enregistrer(reservation)
+
+    def _confirmee(self, id_reservation):
+        reservation = self.consulter(id_reservation)
+
+        if reservation.statut != StatutReservation.CONFIRMEE:
+            raise ValidationException("Cette réservation est déjà clôturée.")
+
+        return reservation
+
+    def modifier_reservation(self, id_reservation, id_session, *, retrait, heure_debut, heure_fin, id_objet=None):
+        self._matricule(id_session)
+        ancienne = self._confirmee(id_reservation)
+        maintenant = self._maintenant()
+
+        if len(ancienne.ids_objets) != 1:
+            raise ValidationException("La modification concerne un seul exemplaire.")
+
+        if id_objet is None:
+            id_objet = ancienne.ids_objets[0]
+
+        self._verifier_membre(ancienne.id_membre, maintenant.date())
+        exemplaire, retour = self.verifier_disponibilite(id_objet, retrait, heure_debut, heure_fin, ignorer=id_reservation)
+
+        reservation = Reservations(id_reservation=ancienne.id_reservation, date_reservation=ancienne.date_reservation, date_prevu_emprunt=retrait, date_prevu_retour=retour, id_membre=ancienne.id_membre, id_benevole=ancienne.id_benevole, ids_objets=[exemplaire], heure_debut=heure_debut, heure_fin=heure_fin, create_at=ancienne.create_at, update_at=maintenant)
+
+        return self._reservations.enregistrer(reservation)
+
+    def annuler_reservation(self, id_reservation, id_session):
+        self._matricule(id_session)
+        reservation = self._confirmee(id_reservation)
+        reservation.cloturer(StatutReservation.ANNULEE, self._maintenant())
+
+        return self._reservations.enregistrer(reservation)
+
+    def liste_imprimable(self, id_membre=None):
+        lignes = ["Retrait | Permanence | Retour prévu | Membre | Objet | Statut"]
+        reservations = self.lister(id_membre)
+        reservations.sort(key=lambda r: (r.date_prevu_emprunt, r.heure_debut or time.min))
+
+        for r in reservations:
+            horaires = "Non précisés"
+
+            if r.heure_debut is not None:
+                horaires = f"{r.heure_debut:%H:%M} - {r.heure_fin:%H:%M}"
+
+            objets = ", ".join(str(identifiant) for identifiant in r.ids_objets)
+            lignes.append(f"{r.date_prevu_emprunt:%d/%m/%Y} | {horaires} | {r.date_prevu_retour:%d/%m/%Y} | {r.id_membre} | {objets} | {r.statut.value}")
+
+        return "\n".join(lignes)
+
+    def preparer_retrait(self, id_reservation, id_membre, ids_objets, jour):
+        reservation = self._confirmee(id_reservation)
+        maintenant = self._maintenant()
+
+        if reservation.id_membre != id_membre or reservation.ids_objets != ids_objets:
+            raise ValidationException("Le membre ou l'objet ne correspond pas à la réservation.")
+
+        if jour != maintenant.date() or jour != reservation.date_prevu_emprunt:
+            raise ValidationException("Le retrait doit avoir lieu à la date prévue.")
+
+        if reservation.heure_debut is None or not reservation.heure_debut <= maintenant.time() < reservation.heure_fin:
+            raise ValidationException("Le retrait doit avoir lieu pendant la permanence.")
+
+        self._verifier_membre(id_membre, jour)
+        retour = reservation.date_prevu_retour
+
+        for id_objet in ids_objets:
+            objet = self._objet(id_objet)
+
+            if objet.statut != StatutObjet.DISPONIBLE:
+                raise ValidationException("L'objet n'a pas encore été rendu.")
+
+            self._verifier_prets(objet, jour, retour, jour)
+
+        self.verifier_conflits(ids_objets, jour, retour, ignorer=id_reservation)
+        return retour
+
+    def terminer_retrait(self, id_reservation, id_emprunt):
+        reservation = self._confirmee(id_reservation)
+        emprunt = self._emprunts.get_by_id(id_emprunt)
+
+        if emprunt is None or emprunt.date_retour is not None:
+            raise ValidationException("Aucun emprunt en cours pour cet identifiant.")
+
+        if emprunt.id_membre != reservation.id_membre or emprunt.ids_objets != reservation.ids_objets:
+            raise ValidationException("L'emprunt ne correspond pas à la réservation.")
+
+        if emprunt.date_debut != reservation.date_prevu_emprunt or emprunt.date_prevu_retour != reservation.date_prevu_retour:
+            raise ValidationException("Les dates de l'emprunt ne correspondent pas à la réservation.")
+
+        reservation.cloturer(StatutReservation.TERMINEE, self._maintenant())
+        return self._reservations.enregistrer(reservation)
