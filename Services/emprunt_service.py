@@ -15,7 +15,7 @@ from Services.formule_abonnement_service import FormuleAbonnementService
 from Repositories.emprunt_repository import EmpruntRepository
 from Repositories.objetRepository import ObjetRepository
 from Services.id_generator import next_prefixed_id
-from reservation_repository import ReservationRepository
+from Repositories.reservation_repository import ReservationRepository
 
 ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
 
