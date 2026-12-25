@@ -11,7 +11,7 @@ from Models.Sauvegarde import Sauvegarde
 
 
 class SauvegardeRepository:
-    def __init__(self, fichier_json: str | Path = "Data/sauvegardes.json") -> None:
+    def __init__(self, fichier_json: str | Path = "data/sauvegardes.json") -> None:
         self._fichier = Path(fichier_json)
 
     @property

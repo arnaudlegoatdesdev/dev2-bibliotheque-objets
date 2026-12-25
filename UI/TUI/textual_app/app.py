@@ -1,5 +1,6 @@
 from textual.app import App
 
+
 from UI.TUI.textual_app.screens.login_screen import LoginScreen
 
 from typing import TYPE_CHECKING
@@ -13,6 +14,12 @@ if TYPE_CHECKING:
     from Services.membre_service import MembreService
     from Services.password_service import PasswordService
     from Services.user_service import UserService
+    from Services.ObjetService import ObjetService
+    from Services.categorie_valeur_service import CategorieValeurService
+    from Services.reservation_service import ReservationService
+    from Services.sauvegarde_service import SauvegardeService
+    from Services.type_objet_service import TypeObjetService
+    from Services.emprunt_service import EmpruntService
 
 
 class BibliothequeTextualApp(App):
@@ -190,6 +197,12 @@ class BibliothequeTextualApp(App):
         membre_service: MembreService,
         formule_service: FormuleAbonnementService,
         abonnement_service: AbonnementService,
+        type_objet_service: TypeObjetService,
+        objet_service: ObjetService,
+        emprunt_service: EmpruntService,
+        reservation_service: ReservationService,
+        sauvegarde_service: SauvegardeService,
+        categorie_valeur_service: CategorieValeurService,
 
     ) -> None:
         super().__init__()
@@ -199,6 +212,12 @@ class BibliothequeTextualApp(App):
         self.membre_service = membre_service
         self.formule_service = formule_service
         self.abonnement_service = abonnement_service
+        self.categorie_valeur_service = categorie_valeur_service
+        self.type_objet_service = type_objet_service
+        self.objet_service = objet_service
+        self.reservation_service = reservation_service
+        self.sauvegarde_service = sauvegarde_service
+        self.emprunt_service = emprunt_service
         self.current_session: dict | None = None
 
     def on_mount(self) -> None:

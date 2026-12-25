@@ -152,11 +152,12 @@ def build_textual_app(
         membre_service=membre_service,
         formule_service=formule_service,
         abonnement_service=abonnement_service,
-        #type_objet_service=type_objet_service,
-        #objet_service=objet_service,
-        #emprunt_service=emprunt_service,
-        #reservation_service=reservation_service,
-        #sauvegarde_service=sauvegarde_service,
+        type_objet_service=type_objet_service,
+        objet_service=objet_service,
+        emprunt_service=emprunt_service,
+        reservation_service=reservation_service,
+        sauvegarde_service=sauvegarde_service,
+        categorie_valeur_service=categorie_valeur_service,
     )
 
     return app

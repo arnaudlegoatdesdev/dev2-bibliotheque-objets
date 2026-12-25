@@ -35,26 +35,62 @@ class EmpruntRepository:
     @staticmethod
     def _construire_emprunt(ligne: dict) -> Emprunt:
         try:
-            date_retour = ligne.get("date_retour")
+            ids_objets = ligne.get("ids_objets")
+            if not isinstance(ids_objets, list):
+                raise JsonFormatException("Le champ ids_objets doit être une liste.")
+
+            date_retour_raw = ligne.get("date_retour")
+            date_retour = (
+                date.fromisoformat(date_retour_raw)
+                if date_retour_raw is not None
+                else None
+            )
+
+            create_at_raw = ligne.get("create_at")
+            update_at_raw = ligne.get("update_at")
+            now = datetime.now()
+
             emprunt = Emprunt(
                 id_emprunt=ligne["id_emprunt"],
                 date_debut=date.fromisoformat(ligne["date_debut"]),
                 date_prevu_retour=date.fromisoformat(ligne["date_prevu_retour"]),
-                date_retour=date.fromisoformat(date_retour) if date_retour else None,
+                date_retour=date_retour,
                 id_benevole=ligne["id_benevole"],
-                ids_objets=ligne["ids_objets"],
+                ids_objets=list(ids_objets),
                 id_membre=ligne["id_membre"],
-                create_at=datetime.fromisoformat(ligne["create_at"]),
-                update_at=datetime.fromisoformat(ligne["update_at"]),
+                create_at=(
+                    datetime.fromisoformat(create_at_raw)
+                    if create_at_raw is not None
+                    else now
+                ),
+                update_at=(
+                    datetime.fromisoformat(update_at_raw)
+                    if update_at_raw is not None
+                    else now
+                ),
             )
-            emprunt.status_emprunt = StatutEmprunt(ligne["statut"])
+
+            statut_raw = ligne.get("statut")
+            if statut_raw is None:
+                emprunt.status_emprunt = (
+                    StatutEmprunt.RETOURNE
+                    if date_retour is not None
+                    else StatutEmprunt.EN_COURS
+                )
+            else:
+                emprunt.status_emprunt = StatutEmprunt(statut_raw)
+
             emprunt.a_ete_prolonge = bool(ligne.get("a_ete_prolonge", False))
             emprunt.caution_restituer = ligne.get("caution_restituer")
+
             etat_retour = ligne.get("etat_retour")
             if etat_retour is not None:
                 emprunt.etat_retour = EtatObjet(etat_retour)
+        except JsonFormatException:
+            raise
         except (KeyError, TypeError, ValueError) as exc:
             raise JsonFormatException("Un emprunt enregistré est invalide.") from exc
+
         return emprunt
 
     def lister(self):
