@@ -13,6 +13,8 @@ from Services.formule_abonnement_service import FormuleAbonnementService
 from Services.membre_service import MembreService
 from Services.password_hasher import PasswordHasher
 from Services.password_service import PasswordService
+from Services.reservation_service import ReservationService
+from Services.sauvegarde_service import SauvegardeService
 from Services.type_objet_service import TypeObjetService
 from Services.user_service import UserService, ensure_default_admin
 from UI.TUI.textual_app.app import BibliothequeTextualApp
@@ -25,6 +27,8 @@ from Repositories.user_repository import UserRepository
 from Repositories.categorie_valeur_repository import CategorieValeurRepository
 from Repositories.emprunt_repository import EmpruntRepository
 from Repositories.type_objet_repository import TypeObjetRepository
+from Repositories.reservation_repository import ReservationRepository
+from Repositories.sauvegarde_repository import SauvegardeRepository
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +58,10 @@ def build_textual_app(
     types_objet_file: str | Path = Path("data/types_objet.json"),
     objets_file: str | Path = Path("data/objets.json"),
     emprunts_file: str | Path = Path("data/emprunts.json"),
-    #reservations_file: str | Path = Path("data/reservations.json"),
+    reservations_file: str | Path = Path("data/reservations.json"),
+    sauvegardes_file: str | Path = Path("data/sauvegardes.json"),
+    dossier_data: str | Path = Path("data"),
+    types_fete: set[str] | list[str] | tuple[str, ...] = (),
 ) -> BibliothequeTextualApp:
     """Instancie les services, garantit l'admin par défaut et retourne l'application Textual."""
     user_repository = UserRepository(data_file)
@@ -81,7 +88,8 @@ def build_textual_app(
     type_objet_repository = TypeObjetRepository(types_objet_file)
     objet_repository = ObjetRepository(objets_file)
     emprunt_repository = EmpruntRepository(emprunts_file)
-    #reservation_repository = ReservationRepository(reservations_file)
+    reservation_repository = ReservationRepository(reservations_file)
+    sauvegarde_repository = SauvegardeRepository(sauvegardes_file)
 
     formule_service = FormuleAbonnementService(
         formule_repo=formule_repository,
@@ -119,7 +127,22 @@ def build_textual_app(
         abonnement_service=abonnement_service,
         formule_service=formule_service,
         objet_repo=objet_repository,
-        #reservation_repo=reservation_repository,
+        reservation_repo=reservation_repository,
+    )
+    reservation_service = ReservationService(
+        reservation_repo=reservation_repository,
+        emprunt_repo=emprunt_repository,
+        emprunt_service=emprunt_service,
+        objet_repo=objet_repository,
+        membre_repo=membre_repository,
+        abonnement_repo=abonnement_repository,
+        auth_service=auth_service,
+        types_fete=types_fete,
+    )
+    sauvegarde_service = SauvegardeService(
+        sauvegarde_repo=sauvegarde_repository,
+        auth_service=auth_service,
+        dossier_data=dossier_data,
     )
 
     app = BibliothequeTextualApp(
@@ -129,10 +152,11 @@ def build_textual_app(
         membre_service=membre_service,
         formule_service=formule_service,
         abonnement_service=abonnement_service,
-        #categorie_valeur_service=categorie_valeur_service,
         #type_objet_service=type_objet_service,
         #objet_service=objet_service,
         #emprunt_service=emprunt_service,
+        #reservation_service=reservation_service,
+        #sauvegarde_service=sauvegarde_service,
     )
 
     return app
@@ -153,7 +177,6 @@ def main() -> int:
         logger.exception("Erreur fatale non gérée dans main().")
         print("Une erreur interne inattendue est survenue.")
         return 2
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
