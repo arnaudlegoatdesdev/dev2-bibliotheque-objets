@@ -8,16 +8,17 @@ from Enums.StatutAbonnement import StatutAbonnement
 from Enums.StatutObjet import StatutObjet
 from Exceptions.application_exceptions import ValidationException
 from Models.Emprunt import Emprunt
+from Repositories.emprunt_repository import EmpruntRepository
+from Repositories.objetRepository import ObjetRepository
+from Repositories.reservation_repository import ReservationRepository
 from Services.ObjetService import ObjetService
 from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
 from Services.formule_abonnement_service import FormuleAbonnementService
-from Repositories.emprunt_repository import EmpruntRepository
-from Repositories.objetRepository import ObjetRepository
 from Services.id_generator import next_prefixed_id
-from Repositories.reservation_repository import ReservationRepository
 
 ETATS_PRETABLES = (EtatObjet.BON_ETAT, EtatObjet.USURE_NORMALE)
+
 
 class EmpruntService:
     """Service métier pour les emprunts."""
@@ -32,11 +33,10 @@ class EmpruntService:
         objet_service: ObjetService | None = None,
         objet_repo: ObjetRepository | None = None,
         reservation_repo: ReservationRepository | None = None,
-
+        categorie_repo: Any | None = None,
         duree_pret_jours: int = 7,
         duree_prolongation_jours: int = 7,
     ) -> None:
-
         if duree_pret_jours <= 0 or duree_prolongation_jours <= 0:
             raise ValidationException("Les durées doivent être supérieures à 0.")
 
@@ -47,6 +47,7 @@ class EmpruntService:
         self._objet_service = objet_service
         self._objet_repo = objet_repo
         self._reservation_repo = reservation_repo
+        self._categorie_repo = categorie_repo
         self._duree_pret_jours = duree_pret_jours
         self._duree_prolongation_jours = duree_prolongation_jours
 
@@ -81,13 +82,89 @@ class EmpruntService:
         """Retourne la liste des emprunts stockés dans le dépôt JSON."""
         return self._emprunt_repo.lister()
 
+    @staticmethod
+    def _to_date(value: Any) -> date | None:
+        if value is None or value == "":
+            return None
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return None
+            return date.fromisoformat(raw[:10])
+        return None
+
+    @staticmethod
+    def _get_attr(obj: Any, *names: str, default: Any = None) -> Any:
+        if isinstance(obj, dict):
+            for name in names:
+                if name in obj:
+                    return obj[name]
+            return default
+        for name in names:
+            if hasattr(obj, name):
+                return getattr(obj, name)
+        return default
+
+    @staticmethod
+    def _parse_etat_objet(nouvel_etat: EtatObjet | str) -> EtatObjet:
+        if isinstance(nouvel_etat, EtatObjet):
+            return nouvel_etat
+        if isinstance(nouvel_etat, str):
+            cleaned = nouvel_etat.strip()
+            for member in EtatObjet:
+                if member.value == cleaned or member.name.upper() == cleaned.upper():
+                    return member
+            try:
+                return EtatObjet(cleaned)
+            except ValueError as exc:
+                raise ValidationException("État de retour invalide.") from exc
+        raise ValidationException("État de retour invalide.")
+
+    def _calculer_plafond_caution_objets(self, ids_objets: list[Any]) -> int | None:
+        """Calcule le plafond de caution depuis les catégories de valeur des objets, si disponible."""
+        if self._objet_repo is None or self._categorie_repo is None:
+            return None
+
+        total = 0
+        found_any = False
+        for id_obj in ids_objets:
+            objet = self._objet_repo.get_by_id(id_obj)
+            if objet is None:
+                continue
+            cat_id = self._get_attr(
+                objet,
+                "id_categorie_valeur",
+                "categorie_valeur_id",
+                "id_categorie",
+                "categorie_id",
+            )
+            if not cat_id:
+                continue
+            cat = (
+                self._categorie_repo.get_by_id(cat_id)
+                if hasattr(self._categorie_repo, "get_by_id")
+                else None
+            )
+            if cat is None:
+                continue
+            montant = self._get_attr(cat, "caution", "montant_caution", "montant", "valeur")
+            if isinstance(montant, (int, float)) and not isinstance(montant, bool):
+                total += max(0, int(montant))
+                found_any = True
+
+        return total if found_any else None
+
     def verifier_membre(
         self,
         id_membre: Any,
         nombre_objets: int,
         date_debut: date | None = None,
     ) -> bool:
-        """Vérifie l'abonnement unique du membre, l'absence de retard et la capacité de la formule."""
+        """Vérifie l'abonnement actif du membre, l'absence de retard et la capacité de la formule."""
         if (
             not isinstance(nombre_objets, int)
             or isinstance(nombre_objets, bool)
@@ -97,52 +174,69 @@ class EmpruntService:
                 "Le nombre d'objets à emprunter doit être supérieur à 0."
             )
 
-        reference = date.today() if date_debut is None else date_debut
-        cible_membre = str(id_membre).strip()
+        reference = self._to_date(date_debut) or date.today()
+        cible_membre = str(id_membre).strip().lower()
+        if not cible_membre:
+            raise ValidationException("Identifiant membre invalide.")
 
-        abonnements = self._abonnement_service.list_abonnements()
-        abo = next(
-            (
-                ab
-                for ab in abonnements
-                if str(getattr(ab, "id_membre", "")).strip() == cible_membre
-            ),
-            None,
-        )
-        if abo is None:
+        abonnements = self._abonnement_service.list_abonnements() or []
+        abos_membre = [
+            ab
+            for ab in abonnements
+            if str(self._get_attr(ab, "id_membre", default="")).strip().lower() == cible_membre
+        ]
+        if not abos_membre:
             raise ValidationException("Le membre n'a pas d'abonnement.")
 
-        if abo.status_abonnement != StatutAbonnement.ACTIF:
+        abos_actifs = []
+        for ab in abos_membre:
+            statut_abo = self._get_attr(ab, "status_abonnement", "statut_abonnement")
+            statut_norm = str(getattr(statut_abo, "value", statut_abo) or "").strip().upper()
+            if statut_abo == StatutAbonnement.ACTIF or statut_norm == "ACTIF":
+                abos_actifs.append(ab)
+
+        if not abos_actifs:
             raise ValidationException("Le membre n'a pas d'abonnement actif.")
 
-        date_debut_abo = (
-            date.fromisoformat(abo.date_debut)
-            if isinstance(abo.date_debut, str)
-            else abo.date_debut
-        )
-        date_fin_abo = (
-            date.fromisoformat(abo.date_fin)
-            if isinstance(abo.date_fin, str)
-            else abo.date_fin
-        )
+        abo = abos_actifs[-1]
+        date_debut_abo = self._to_date(self._get_attr(abo, "date_debut"))
+        date_fin_abo = self._to_date(self._get_attr(abo, "date_fin"))
+        if date_debut_abo is None or date_fin_abo is None:
+            raise ValidationException("Dates d'abonnement invalides.")
         if not (date_debut_abo <= reference <= date_fin_abo):
             raise ValidationException(
                 "L'abonnement du membre n'est pas valide à cette date."
             )
 
-        formule = self._formule_service.get_formule(abo.id_type_abonnement)
+        id_formule = self._get_attr(abo, "id_type_abonnement")
+        formule = self._formule_service.get_formule(id_formule)
+        if formule is None:
+            raise ValidationException("Formule d'abonnement introuvable.")
 
         emprunts_en_cours = [
             e
-            for e in self.liste_emprunts()
-            if str(e.id_membre).strip() == cible_membre and e.date_retour is None
+            for e in (self.liste_emprunts() or [])
+            if str(self._get_attr(e, "id_membre", default="")).strip().lower() == cible_membre
+            and self._to_date(self._get_attr(e, "date_retour")) is None
         ]
 
-        if any(e.est_en_retard(reference) for e in emprunts_en_cours):
-            raise ValidationException("Le membre a un emprunt en retard.")
+        for e in emprunts_en_cours:
+            est_retard = getattr(e, "est_en_retard", None)
+            if callable(est_retard) and est_retard(reference):
+                raise ValidationException("Le membre a un emprunt en retard.")
+            prevu = self._to_date(self._get_attr(e, "date_prevu_retour"))
+            if not callable(est_retard) and prevu is not None and prevu < reference:
+                raise ValidationException("Le membre a un emprunt en retard.")
 
-        objets_deja_empruntes = sum(len(e.ids_objets) for e in emprunts_en_cours)
-        if objets_deja_empruntes + nombre_objets > formule.nbr_emprunts_possible:
+        objets_deja_empruntes = 0
+        for e in emprunts_en_cours:
+            ids_objets = self._get_attr(e, "ids_objets", default=[])
+            if isinstance(ids_objets, (list, tuple, set)):
+                objets_deja_empruntes += len(ids_objets)
+
+        quota_raw = self._get_attr(formule, "nbr_emprunts_possible", default=0)
+        quota_max = int(quota_raw) if quota_raw is not None else 0
+        if objets_deja_empruntes + nombre_objets > quota_max:
             raise ValidationException(
                 "La formule du membre ne permet pas d'emprunter autant d'objets."
             )
@@ -175,6 +269,8 @@ class EmpruntService:
                 raise ValidationException(f"L'objet {id_obj} est déjà emprunté.")
             if self._objet_repo is not None:
                 objet = self._objet_repo.get_by_id(id_obj)
+                if objet is None:
+                    raise ValidationException(f"Objet introuvable : {id_obj}.")
                 if objet.statut != StatutObjet.DISPONIBLE:
                     raise ValidationException(f"L'objet {id_obj} est indisponible.")
                 if objet.etat not in ETATS_PRETABLES:
@@ -207,6 +303,7 @@ class EmpruntService:
             ids_objets=list(ids_objets),
             id_membre=id_membre,
         )
+        emprunt.caution_restituer = None
 
         for objet in objets:
             objet.statut = StatutObjet.EMPRUNTE
@@ -222,9 +319,18 @@ class EmpruntService:
         id_emprunt: Any,
         nouvel_etat: EtatObjet | str,
         date_du_retour: date | str | None = None,
-        caution_restituee: bool | None = None,
+        caution_restituee: int = 0,
     ) -> Emprunt:
-        """Enregistre le retour d'un emprunt et met à jour l'état/statut des objets."""
+        """Enregistre le retour d'un emprunt, la caution restituée et l'état des objets."""
+        if (
+            not isinstance(caution_restituee, int)
+            or isinstance(caution_restituee, bool)
+            or caution_restituee < 0
+        ):
+            raise ValidationException(
+                "Le montant de la caution restituée doit être un entier positif ou nul."
+            )
+
         emprunt = self._emprunt_repo.get_by_id(id_emprunt)
         if emprunt is None:
             raise ValidationException("Emprunt introuvable.")
@@ -232,27 +338,28 @@ class EmpruntService:
         if emprunt.date_retour is not None:
             raise ValidationException("Cet emprunt a déjà été rendu.")
 
-        try:
-            etat = EtatObjet(nouvel_etat)
-        except ValueError as exc:
-            raise ValidationException("État de retour invalide.") from exc
+        plafond_caution = self._calculer_plafond_caution_objets(emprunt.ids_objets)
+        if plafond_caution is not None and plafond_caution > 0 and caution_restituee > plafond_caution:
+            raise ValidationException(
+                "La caution restituée ne peut pas dépasser la caution maximale des objets."
+            )
 
-        if date_du_retour is None:
-            retour = date.today()
-        elif isinstance(date_du_retour, str):
-            try:
-                retour = date.fromisoformat(date_du_retour)
-            except ValueError as exc:
-                raise ValidationException("Date de retour invalide.") from exc
-        else:
-            retour = date_du_retour
+        etat = self._parse_etat_objet(nouvel_etat)
 
-        date_debut = (
-            date.fromisoformat(emprunt.date_debut)
-            if isinstance(emprunt.date_debut, str)
-            else emprunt.date_debut
-        )
-        if retour < date_debut:
+        retour = self._to_date(date_du_retour)
+        if retour is None:
+            if date_du_retour is None:
+                retour = date.today()
+            elif isinstance(date_du_retour, str):
+                try:
+                    retour = date.fromisoformat(date_du_retour.strip()[:10])
+                except ValueError as exc:
+                    raise ValidationException("Date de retour invalide.") from exc
+            else:
+                raise ValidationException("Date de retour invalide.")
+
+        date_debut = self._to_date(emprunt.date_debut)
+        if date_debut is not None and retour < date_debut:
             raise ValidationException("La date de retour est antérieure au début du prêt.")
 
         ETATS_REMISE_DISPONIBLE = (
@@ -281,8 +388,7 @@ class EmpruntService:
 
         emprunt.enregistrer_retour(retour)
         emprunt.etat_retour = etat
-        if caution_restituee is not None:
-            emprunt.caution_restituer = caution_restituee
+        emprunt.caution_restituer = caution_restituee
         emprunt.update_at = datetime.now()
 
         for objet in objets_mis_a_jour:
@@ -291,9 +397,9 @@ class EmpruntService:
         return emprunt
 
     def prolonger_emprunt(
-            self,
-            id_emprunt: Any,
-            jours: int | None = None,
+        self,
+        id_emprunt: Any,
+        jours: int | None = None,
     ) -> Emprunt:
         """Prolonge la date de retour prévue d'un emprunt actif."""
         emprunt = self._emprunt_repo.get_by_id(id_emprunt)

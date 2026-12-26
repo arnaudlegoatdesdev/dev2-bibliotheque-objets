@@ -126,9 +126,13 @@ class TypeObjetService:
                     f"Un type d'objet intitulé '{clean_titre}' existe déjà."
                 )
 
-        new_id = self._next_numeric_id(existing_items)
+
+        existing_type = [s.id_type_objet for s in existing_items]
+        clean_id = str(next_prefixed_id("TP-OBJ", existing_type))
+
+
         type_objet = Type_Objet(
-            new_id,
+            clean_id,
             clean_titre,
             clean_description,
             clean_piece,
@@ -149,10 +153,11 @@ class TypeObjetService:
 
         if titre is not None:
             clean_titre = self._validate_titre(titre)
+            current_id = str(type_objet.id_type_objet).strip()
             for existing in self._type_objet_repo.list_all():
                 if (
-                    int(existing.id_type_objet) != int(type_objet.id_type_objet)
-                    and existing.titre.strip().lower() == clean_titre.lower()
+                        str(existing.id_type_objet).strip() != current_id
+                        and existing.titre.strip().lower() == clean_titre.lower()
                 ):
                     raise TypeObjetAlreadyExistsException(
                         f"Un autre type d'objet utilise déjà le titre '{clean_titre}'."

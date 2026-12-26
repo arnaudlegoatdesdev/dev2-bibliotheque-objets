@@ -4,6 +4,7 @@ from contextlib import suppress
 from datetime import date, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Any
 
 from Enums.EtatObjet import EtatObjet
 from Enums.StatutEmprunt import StatutEmprunt
@@ -33,7 +34,23 @@ class EmpruntRepository:
         return lignes
 
     @staticmethod
-    def _construire_emprunt(ligne: dict) -> Emprunt:
+    def _parse_caution_restituer(raw: Any) -> int | None:
+        if raw is None or isinstance(raw, bool):
+            return None
+        if isinstance(raw, int):
+            return max(0, raw)
+        if isinstance(raw, float):
+            return max(0, int(raw))
+        cleaned = str(raw).replace("€", "").strip()
+        if not cleaned:
+            return None
+        try:
+            return max(0, int(float(cleaned)))
+        except ValueError as exc:
+            raise JsonFormatException("Le champ caution_restituer est invalide.") from exc
+
+    @classmethod
+    def _construire_emprunt(cls, ligne: dict) -> Emprunt:
         try:
             ids_objets = ligne.get("ids_objets")
             if not isinstance(ids_objets, list):
@@ -81,7 +98,8 @@ class EmpruntRepository:
                 emprunt.status_emprunt = StatutEmprunt(statut_raw)
 
             emprunt.a_ete_prolonge = bool(ligne.get("a_ete_prolonge", False))
-            emprunt.caution_restituer = ligne.get("caution_restituer")
+            caution_restituer = cls._parse_caution_restituer(ligne.get("caution_restituer"))
+            emprunt.caution_restituer = caution_restituer if date_retour is not None else None
 
             etat_retour = ligne.get("etat_retour")
             if etat_retour is not None:
@@ -106,6 +124,11 @@ class EmpruntRepository:
         return None
 
     def enregistrer(self, emprunt):
+        caution_restituer_json = (
+            None
+            if emprunt.date_retour is None
+            else self._parse_caution_restituer(getattr(emprunt, "caution_restituer", None))
+        )
         ligne = {
             "id_emprunt": emprunt.id_emprunt,
             "date_debut": emprunt.date_debut.isoformat(),
@@ -117,7 +140,7 @@ class EmpruntRepository:
             "statut": emprunt.status_emprunt.value,
             "a_ete_prolonge": emprunt.a_ete_prolonge,
             "etat_retour": emprunt.etat_retour.value if emprunt.etat_retour else None,
-            "caution_restituer": emprunt.caution_restituer,
+            "caution_restituer": caution_restituer_json,
             "create_at": emprunt.create_at.isoformat(),
             "update_at": emprunt.update_at.isoformat(),
         }

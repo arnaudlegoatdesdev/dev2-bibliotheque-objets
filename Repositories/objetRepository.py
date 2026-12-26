@@ -162,24 +162,36 @@ class ObjetRepository:
             create_dt = _parse_datetime(raw.get("create_at"))
             update_dt = _parse_datetime(raw.get("update_at"))
 
-            return Objet(
-                id_objet=self._parse_positive_int(raw["id_objet"], "L'id de l'objet"),
+            objet = Objet(
+                id_objet=self._parse_id(raw["id_objet"], "L'id de l'objet"),
                 nom=str(raw["nom"]),
                 description=str(raw["description"]),
                 mat_benevole=str(raw["mat_benevole"]).strip(),
-                id_type_objet=self._parse_positive_int(
+                id_type_objet=self._parse_id(
                     raw["id_type_objet"], "L'id du type de l'objet"
                 ),
-                id_categorie_valeur=self._parse_positive_int(
+                id_categorie_valeur=self._parse_id(
                     raw["id_categorie_valeur"], "L'id de la catégorie de valeur"
                 ),
-                etat=etat,
-                statut=statut,
                 create_at=create_dt,
                 update_at=update_dt,
             )
+            if hasattr(objet, "etat"):
+                objet.etat = etat
+            if hasattr(objet, "statut"):
+                objet.statut = statut
+            return objet
         except (ValueError, TypeError, ValidationException) as exc:
             raise JsonFormatException("Impossible de désérialiser un objet.") from exc
+
+    @staticmethod
+    def _parse_id(value: Any, label: str) -> str:
+        if value is None or isinstance(value, bool):
+            raise ValidationException(f"{label} est invalide.")
+        parsed = str(value).strip()
+        if not parsed:
+            raise ValidationException(f"{label} est invalide.")
+        return parsed
 
     @staticmethod
     def _parse_positive_int(value: Any, label: str) -> int:
@@ -197,25 +209,28 @@ class ObjetRepository:
         return [self._deserialize(item) for item in self._read_raw()]
 
     def get_by_id(self, id_objet: Any) -> Objet:
-        target = self._parse_positive_int(id_objet, "L'id de l'objet")
+        target = self._parse_id(id_objet, "L'id de l'objet")
         for objet in self.list_all():
-            if int(objet.id_objet) == target:
+            if str(objet.id_objet).strip() == target:
                 return objet
         raise ObjetNotFound("Objet introuvable.")
 
     def add(self, objet: Objet) -> Objet:
         serialized = self._serialize(objet)
-        target_id = self._parse_positive_int(objet.id_objet, "L'id de l'objet")
-        self._parse_positive_int(objet.id_type_objet, "L'id du type de l'objet")
-        self._parse_positive_int(
+        target_id = self._parse_id(objet.id_objet, "L'id de l'objet")
+        target_type = self._parse_id(objet.id_type_objet, "L'id du type de l'objet")
+        target_cat = self._parse_id(
             objet.id_categorie_valeur, "L'id de la catégorie de valeur"
         )
+        serialized["id_objet"] = target_id
+        serialized["id_type_objet"] = target_type
+        serialized["id_categorie_valeur"] = target_cat
         if not str(objet.nom).strip():
             raise ValidationException("Le nom de l'objet est obligatoire.")
 
         raw_items = self._read_raw()
         for existing in raw_items:
-            if existing.get("id_objet") == target_id:
+            if str(existing.get("id_objet", "")).strip() == target_id:
                 raise ObjetAlreadyExistsException(
                     f"Un objet avec l'identifiant {target_id} existe déjà."
                 )
@@ -226,47 +241,40 @@ class ObjetRepository:
 
     def update(self, objet: Objet) -> Objet:
         serialized = self._serialize(objet)
-        target_id = self._parse_positive_int(objet.id_objet, "L'id de l'objet")
+        target_id = self._parse_id(objet.id_objet, "L'id de l'objet")
+        serialized["id_objet"] = target_id
         raw_items = self._read_raw()
 
         for idx, existing in enumerate(raw_items):
             existing_id = existing.get("id_objet")
-            if isinstance(existing_id, int) and not isinstance(existing_id, bool) and existing_id == target_id:
+            if (
+                existing_id is not None
+                and not isinstance(existing_id, bool)
+                and str(existing_id).strip() == target_id
+            ):
                 raw_items[idx] = serialized
                 self._write_raw(raw_items)
                 return objet
 
         raise ObjetNotFound("Objet introuvable pour la mise à jour.")
 
-    def delete(self, id_objet: Any) -> None:
-        target_id = self._parse_positive_int(id_objet, "L'id de l'objet")
-        raw_items = self._read_raw()
-        remaining = [
-            item
-            for item in raw_items
-            if not (
-                isinstance(item.get("id_objet"), int)
-                and not isinstance(item.get("id_objet"), bool)
-                and item.get("id_objet") == target_id
-            )
-        ]
-        if len(remaining) == len(raw_items):
-            raise ObjetNotFound("Objet introuvable pour la suppression.")
-        self._write_raw(remaining)
-
     def find_by_type(self, id_type_objet: Any) -> list[Objet]:
-        target_type = self._parse_positive_int(id_type_objet, "L'id du type de l'objet")
-        matches = [o for o in self.list_all() if int(o.id_type_objet) == target_type]
+        target_type = self._parse_id(id_type_objet, "L'id du type de l'objet")
+        matches = [
+            o for o in self.list_all() if str(o.id_type_objet).strip() == target_type
+        ]
         if not matches:
             raise ObjetNotFound("Aucun objet trouvé pour ce type.")
         return matches
 
     def find_by_categorie_valeur(self, id_categorie_valeur: Any) -> list[Objet]:
-        target_cat = self._parse_positive_int(
+        target_cat = self._parse_id(
             id_categorie_valeur, "L'id de la catégorie de valeur"
         )
         matches = [
-            o for o in self.list_all() if int(o.id_categorie_valeur) == target_cat
+            o
+            for o in self.list_all()
+            if str(o.id_categorie_valeur).strip() == target_cat
         ]
         if not matches:
             raise ObjetNotFound("Aucun objet trouvé pour cette catégorie de valeur.")

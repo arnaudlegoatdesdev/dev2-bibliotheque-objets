@@ -132,7 +132,7 @@ class TypeObjetRepository:
 
         try:
             type_objet = Type_Objet(
-                int(raw["id_type_objet"]),
+                str(raw["id_type_objet"]),
                 str(raw["titre"]),
                 str(raw["description"]),
                 bool(raw["piece_manquante_possible"]),
@@ -159,24 +159,22 @@ class TypeObjetRepository:
             ) from exc
 
     @staticmethod
-    def _parse_id(id_type_objet: Any) -> int:
+    def _parse_id(id_type_objet: Any) -> str:
         if isinstance(id_type_objet, bool):
             raise ValidationException("L'id du type d'objet est invalide.")
         try:
-            value = int(id_type_objet)
+            value = str(id_type_objet)
         except (ValueError, TypeError) as exc:
             raise ValidationException("L'id du type d'objet est invalide.") from exc
-        if value <= 0:
-            raise ValidationException("L'id doit être supérieur à 0.")
         return value
 
     def list_all(self) -> list[Type_Objet]:
         return [self._deserialize(item) for item in self._read_raw()]
 
     def get_by_id(self, id_type_objet: Any) -> Type_Objet:
-        target = self._parse_id(id_type_objet)
+        target = self._parse_id(id_type_objet).strip()
         for item in self.list_all():
-            if int(item.id_type_objet) == target:
+            if str(item.id_type_objet).strip() == target:
                 return item
         raise TypeObjetNotFound("Type d'objet introuvable.")
 

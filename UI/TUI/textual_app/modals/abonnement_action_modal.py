@@ -18,52 +18,60 @@ def _get_current_session_id(app: Any) -> str:
     return ""
 
 
-class AbonnementActionModal(ModalScreen[str | None]):
-    """Modale centrée pour changer le statut ou renouveler un abonnement."""
+def _read_field(item: Any, *keys: str) -> str:
+    if item is None:
+        return ""
+    target = item.get("_obj", item) if isinstance(item, dict) and "_obj" in item else item
+    for key in keys:
+        val = target.get(key) if isinstance(target, dict) else getattr(target, key, None)
+        if val is not None:
+            if hasattr(val, "value") and not isinstance(val, (str, bytes, dict, list)):
+                val = val.value
+            if hasattr(val, "isoformat"):
+                return val.isoformat()[:10]
+            text = str(val).strip()
+            if text:
+                return text
+    return ""
+
+
+def _statut_value(statut: Any) -> str:
+    val = getattr(statut, "value", statut)
+    return str(val).strip()
+
+class Abonnementactionmodal(ModalScreen[str | None]):
+    """Modale interne pour renouveler (+1 an) ou modifier le statut d'un abonnement."""
 
     def __init__(
         self,
-        action: str = "status",
-        target_abonnement: dict[str, Any] | None = None,
-        formules: list[dict[str, Any]] | None = None,
+        action: str = "renew",
+        target_abonnement: Any | None = None,
+        formules: list[Any] | None = None,
         membre_label: str = "",
     ) -> None:
         super().__init__()
         self.action = action
-        self.target_abonnement = target_abonnement or {}
+        self.target_abonnement = target_abonnement
         self.formules = formules or []
         self.membre_label = membre_label
 
-    def _get_val(self, item: Any, *keys: str) -> str:
-        target = item.get("_obj", item) if isinstance(item, dict) and "_obj" in item else item
-        for key in keys:
-            if isinstance(target, dict):
-                val = target.get(key)
-            else:
-                val = getattr(target, key, None)
-            if val is not None:
-                if hasattr(val, "value") and not isinstance(val, (str, bytes, dict, list)):
-                    val = val.value
-                text = str(val).strip()
-                if text:
-                    return text
-        return ""
-
-    def _formule_label(self, formule: dict[str, Any]) -> str:
-        titre = self._get_val(formule, "titre", "nom", "libelle")
-        prix = self._get_val(formule, "prix_abonnement", "prix")
+    def _formule_label(self, formule: Any) -> str:
+        titre = _read_field(formule, "titre", "nom", "libelle")
+        prix = _read_field(formule, "prix_abonnement", "prix")
         if titre and prix:
             return f"{titre} ({prix} €)"
-        return titre or self._get_val(formule, "id_type_abonnement", "id_formule_abonnement")
+        return titre or _read_field(formule, "id_type_abonnement", "id_formule_abonnement")
 
     def compose(self) -> ComposeResult:
-        current_statut = str(
-            self.target_abonnement.get("status_abonnement")
-            or self.target_abonnement.get("statut")
-            or StatutAbonnement.ACTIF
+        actif = _statut_value(StatutAbonnement.ACTIF)
+        expire = _statut_value(StatutAbonnement.EXPIRE)
+        suspendu = _statut_value(StatutAbonnement.SUSPENDU)
+
+        current_statut = (
+            _read_field(self.target_abonnement, "status_abonnement", "statut") or actif
         )
-        id_ab = str(self.target_abonnement.get("id_abonnement", "")).strip()
-        id_membre = str(self.target_abonnement.get("id_membre", "")).strip()
+        id_ab = _read_field(self.target_abonnement, "id_abonnement")
+        id_membre = _read_field(self.target_abonnement, "id_membre")
         membre_txt = self.membre_label or id_membre
 
         title = (
@@ -73,14 +81,14 @@ class AbonnementActionModal(ModalScreen[str | None]):
         )
         subtitle = f"Abonnement {id_ab} — Membre : {membre_txt}"
 
-        current_formule_id = self._get_val(
+        current_formule_id = _read_field(
             self.target_abonnement, "id_type_abonnement", "id_formule_abonnement"
         )
 
         formule_options: list[tuple[str, str]] = []
         seen_ids: set[str] = set()
         for f in self.formules:
-            fid = self._get_val(f, "id_type_abonnement", "id_formule_abonnement")
+            fid = _read_field(f, "id_type_abonnement", "id_formule_abonnement")
             if fid and fid not in seen_ids:
                 seen_ids.add(fid)
                 formule_options.append((self._formule_label(f), fid))
@@ -93,6 +101,9 @@ class AbonnementActionModal(ModalScreen[str | None]):
             if current_formule_id in {val for _, val in formule_options}
             else (formule_options[0][1] if formule_options else "NONE")
         )
+
+        valid_statuts = {actif, expire, suspendu}
+        selected_statut = current_statut if current_statut in valid_statuts else actif
 
         with Container(classes="modal-panel"):
             yield Static(title, classes="modal-title")
@@ -109,11 +120,11 @@ class AbonnementActionModal(ModalScreen[str | None]):
                 yield Label("Nouveau statut")
                 yield Select(
                     options=[
-                        (str(StatutAbonnement.ACTIF), str(StatutAbonnement.ACTIF)),
-                        (str(StatutAbonnement.EXPIRE), str(StatutAbonnement.EXPIRE)),
-                        (str(StatutAbonnement.SUSPENDU), str(StatutAbonnement.SUSPENDU)),
+                        (actif, actif),
+                        (expire, expire),
+                        (suspendu, suspendu),
                     ],
-                    value=current_statut,
+                    value=selected_statut,
                     id="a-statut",
                 )
 
@@ -134,7 +145,10 @@ class AbonnementActionModal(ModalScreen[str | None]):
         feedback = self.query_one("#modal-feedback", Static)
         try:
             session_id = _get_current_session_id(self.app)
-            id_ab = str(self.target_abonnement.get("id_abonnement", "")).strip()
+            id_ab = _read_field(self.target_abonnement, "id_abonnement")
+            if not id_ab:
+                feedback.update("Erreur : identifiant d'abonnement introuvable.")
+                return
 
             if self.action == "renew":
                 selected_formule = self.query_one("#a-formule-select", Select).value
@@ -151,8 +165,9 @@ class AbonnementActionModal(ModalScreen[str | None]):
                 )
                 self.dismiss("Succès : abonnement renouvelé pour 1 an.")
             else:
+                suspendu = _statut_value(StatutAbonnement.SUSPENDU)
                 statut_val = str(self.query_one("#a-statut", Select).value)
-                if statut_val == str(StatutAbonnement.SUSPENDU):
+                if statut_val == suspendu:
                     self.app.abonnement_service.resilier_abonnement(  # type: ignore[attr-defined]
                         id_abonnement=id_ab,
                     )

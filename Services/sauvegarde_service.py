@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -37,6 +38,7 @@ def _resoudre_dossier_cible(url: str) -> Path:
         cible = Path(valeur)
 
     return cible
+
 
 def _slug_titre(titre: str | None) -> str:
     if not titre:
@@ -95,12 +97,12 @@ class SauvegardeService:
         return matricule.strip().upper()
 
     def _copier_json_data(
-            self,
-            destination: Path,
-            *,
-            horodatage: datetime | None = None,
-            titre: str | None = None,
-            id_sauvegarde: str | None = None,
+        self,
+        destination: Path,
+        *,
+        horodatage: datetime | None = None,
+        titre: str | None = None,
+        id_sauvegarde: str | None = None,
     ) -> tuple[Path, list[Path]]:
         if not self._dossier_data.exists() or not self._dossier_data.is_dir():
             raise ValidationException(
@@ -146,6 +148,46 @@ class SauvegardeService:
 
         return dossier_cible, copies
 
+    def _resoudre_dossier_restauration(
+        self,
+        sauvegarde: Sauvegarde,
+        dossier_archive: str | Path | None = None,
+    ) -> Path:
+        if dossier_archive is not None:
+            candidat = _resoudre_dossier_cible(str(dossier_archive))
+            if not candidat.exists() or not candidat.is_dir():
+                raise ValidationException(
+                    f"Le dossier d'archive '{candidat}' est introuvable."
+                )
+            return candidat
+
+        base = _resoudre_dossier_cible(sauvegarde.url)
+        if not base.exists() or not base.is_dir():
+            raise ValidationException(
+                f"Le dossier de sauvegarde '{base}' est introuvable."
+            )
+
+        # Si l'URL pointe déjà vers un dossier contenant directement des JSON de sauvegarde
+        if base.name.startswith("sauvegarde_"):
+            return base
+
+        prefixe_id = f"_{sauvegarde.id_sauvegarde}_"
+        dossiers_correspondants = [
+            d
+            for d in base.iterdir()
+            if d.is_dir() and d.name.startswith("sauvegarde_") and prefixe_id in d.name
+        ]
+        if dossiers_correspondants:
+            return max(dossiers_correspondants, key=lambda d: (d.name, d.stat().st_mtime))
+
+        dossiers_sauvegarde = [
+            d for d in base.iterdir() if d.is_dir() and d.name.startswith("sauvegarde_")
+        ]
+        if dossiers_sauvegarde:
+            return max(dossiers_sauvegarde, key=lambda d: (d.name, d.stat().st_mtime))
+
+        return base
+
     def lister(self) -> list[Sauvegarde]:
         return self._repo.lister()
 
@@ -162,22 +204,31 @@ class SauvegardeService:
         description: str,
         url: str,
         id_session: str,
-    ) -> Sauvegarde :
+    ) -> Sauvegarde:
+        titre_clean = (titre or "").strip()
+        if not titre_clean:
+            raise ValidationException("Le titre de la sauvegarde est obligatoire.")
+
         matricule = self._matricule(id_session)
         now = self._maintenant()
         destination = _resoudre_dossier_cible(url)
 
-        copies = self._copier_json_data(destination)
-
         existants = [s.id_sauvegarde for s in self._repo.lister()]
         nouvel_id = str(next_prefixed_id("SVG", existants))
 
+        self._copier_json_data(
+            destination,
+            horodatage=now,
+            titre=titre_clean,
+            id_sauvegarde=nouvel_id,
+        )
+
         sauvegarde = Sauvegarde(
             id_sauvegarde=nouvel_id,
-            titre=titre,
-            description=description,
+            titre=titre_clean,
+            description=(description or "").strip(),
             date=now,
-            url=url,
+            url=url.strip(),
             id_benevole=matricule,
             create_at=now,
             update_at=now,
@@ -188,10 +239,73 @@ class SauvegardeService:
     def reexecuter_sauvegarde(self, id_sauvegarde: Any) -> Sauvegarde:
         sauvegarde = self.consulter(id_sauvegarde)
         destination = _resoudre_dossier_cible(sauvegarde.url)
-        copies = self._copier_json_data(destination)
-
         now = self._maintenant()
+
+        self._copier_json_data(
+            destination,
+            horodatage=now,
+            titre=sauvegarde.titre,
+            id_sauvegarde=sauvegarde.id_sauvegarde,
+        )
+
         sauvegarde.date = now
         sauvegarde.update_at = now
         self._repo.enregistrer(sauvegarde)
         return sauvegarde
+
+    def restaurer_sauvegarde(
+        self,
+        id_sauvegarde: Any,
+        *,
+        dossier_archive: str | Path | None = None,
+    ) -> list[Path]:
+        """Restaure les fichiers JSON d'une sauvegarde vers le dossier de données."""
+        sauvegarde = self.consulter(id_sauvegarde)
+        source_dir = self._resoudre_dossier_restauration(sauvegarde, dossier_archive)
+
+        fichiers_source = sorted(
+            f
+            for f in source_dir.iterdir()
+            if f.is_file()
+            and f.suffix.lower() == ".json"
+            and not f.name.startswith(".")
+            and f.name != self._repo.fichier.name
+        )
+        if not fichiers_source:
+            raise ValidationException(
+                f"Aucun fichier JSON à restaurer dans '{source_dir}'."
+            )
+
+        # Validation JSON préalable avant toute écriture sur Data/
+        for source in fichiers_source:
+            try:
+                with source.open(encoding="utf-8") as fp:
+                    json.load(fp)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValidationException(
+                    f"Fichier de sauvegarde invalide : {source.name}."
+                ) from exc
+
+        self._dossier_data.mkdir(parents=True, exist_ok=True)
+        restaures: list[Path] = []
+
+        for source in fichiers_source:
+            cible = self._dossier_data / source.name
+            fd, tmp_str = tempfile.mkstemp(
+                prefix=f".{source.name}.",
+                suffix=".tmp",
+                dir=str(self._dossier_data),
+            )
+            os.close(fd)
+            tmp_path = Path(tmp_str)
+            try:
+                shutil.copy2(source, tmp_path)
+                os.replace(tmp_path, cible)
+                restaures.append(cible)
+            except Exception as exc:
+                tmp_path.unlink(missing_ok=True)
+                raise ValidationException(
+                    f"Échec de la restauration de {source.name} vers {self._dossier_data}."
+                ) from exc
+
+        return restaures
