@@ -37,6 +37,20 @@ class EmpruntService:
         duree_pret_jours: int = 7,
         duree_prolongation_jours: int = 7,
     ) -> None:
+
+        """Signature : def __init__(self, *, auth_service=None, emprunt_repo=None, abonnement_service=None, formule_service=None, objet_service=None, objet_repo=None, reservation_repo=None, categorie_repo=None, duree_pret_jours=7, duree_prolongation_jours=7) -> None
+
+        Résumé : Initialise le service d'emprunts avec ses dépendances optionnelles et ses durées de prêt/prolongation (EF-EMP-INIT — à adapter).
+
+        PRE : Aucune contrainte préalable au-delà du contrôle des durées.
+
+        POST : Enregistre les références de dépôts/services et les durées sur `self` ; ne modifie aucun stockage.
+
+        Exceptions :
+        - ValidationException : si `duree_pret_jours <= 0` ou `duree_prolongation_jours <= 0`.
+        """
+
+
         if duree_pret_jours <= 0 or duree_prolongation_jours <= 0:
             raise ValidationException("Les durées doivent être supérieures à 0.")
 
@@ -79,7 +93,18 @@ class EmpruntService:
         return False
 
     def liste_emprunts(self) -> list[Emprunt]:
-        """Retourne la liste des emprunts stockés dans le dépôt JSON."""
+        """Signature : def liste_emprunts(self) -> list[Emprunt]
+
+        Résumé : Retourne la liste des emprunts stockés dans le dépôt JSON.
+
+        PRE : `self._emprunt_repo` est initialisé et expose `lister()`.
+
+        POST : Ne modifie rien ; retourne la liste des instances `Emprunt`.
+
+        Exceptions :
+        - AttributeError : si `self._emprunt_repo` est `None`.
+        - StorageException / JsonFormatException : selon l'implémentation du dépôt.
+        """
         return self._emprunt_repo.lister()
 
     @staticmethod
@@ -164,7 +189,19 @@ class EmpruntService:
         nombre_objets: int,
         date_debut: date | None = None,
     ) -> bool:
-        """Vérifie l'abonnement actif du membre, l'absence de retard et la capacité de la formule."""
+
+        """Signature : def verifier_membre(self, id_membre: Any, nombre_objets: int, date_debut: date | None = None) -> bool
+
+        Résumé : Vérifie l'abonnement actif et valide à `date_debut`, l'absence de retard et le quota de la formule.
+
+        PRE : `self._abonnement_service`, `self._formule_service` et `self._emprunt_repo` sont initialisés.
+
+        POST : Ne modifie aucun dépôt ; retourne `True` si le membre est éligible à l'emprunt.
+
+        Exceptions :
+        - ValidationException : si `nombre_objets <= 0` ou booléen, `id_membre` vide, abonnement absent/inactif/hors période, dates invalides, formule introuvable, emprunt en retard, ou quota dépassé.
+        """
+
         if (
             not isinstance(nombre_objets, int)
             or isinstance(nombre_objets, bool)
@@ -250,7 +287,20 @@ class EmpruntService:
         id_session: str,
         date_debut: date | None = None,
     ) -> Emprunt:
-        """Crée et enregistre un emprunt après vérification du membre et des objets."""
+
+        """Signature : def creer_emprunt(self, id_membre: Any, ids_objets: list[Any], id_session: str, date_debut: date | None = None) -> Emprunt
+
+        Résumé : Valide l'éligibilité du membre et la disponibilité des objets, puis crée et enregistre un emprunt.
+
+        PRE : `self._auth_service` et `self._emprunt_repo` sont initialisés ; `self._objet_repo` est fourni si le contrôle/mise à jour des objets est requis.
+
+        POST : Enregistre le nouvel `Emprunt` dans `self._emprunt_repo`, passe les objets contrôlés en `StatutObjet.EMPRUNTE` (si `self._objet_repo` est présent) et retourne l'emprunt créé.
+
+        Exceptions :
+        - ValidationException : si `ids_objets` est vide/non liste, membre inéligible, objet déjà emprunté/introuvable/indisponible/non prêtable, ou matricule de session absent.
+        - AuthenticationException : si `id_session` est invalide, expirée ou inactive.
+        """
+
         if not isinstance(ids_objets, list) or not ids_objets:
             raise ValidationException(
                 "Au moins un objet est requis pour créer un emprunt."
@@ -321,7 +371,19 @@ class EmpruntService:
         date_du_retour: date | str | None = None,
         caution_restituee: int = 0,
     ) -> Emprunt:
-        """Enregistre le retour d'un emprunt, la caution restituée et l'état des objets."""
+
+        """Signature : def enregistrer_retour(self, id_emprunt: Any, nouvel_etat: EtatObjet | str, date_du_retour: date | str | None = None, caution_restituee: int = 0) -> Emprunt
+
+        Résumé : Clôture un emprunt actif, enregistre l'état et la caution restituée, et met à jour le statut des objets.
+
+        PRE : `self._emprunt_repo` est initialisé ; `self._objet_repo` est fourni si la mise à jour des objets est requise.
+
+        POST : Met à jour `date_retour`, `etat_retour`, `caution_restituer` et `update_at` sur l'emprunt enregistré ; remet les objets en `DISPONIBLE` si l'état est `BON_ETAT`/`USURE_NORMALE` sans réservation bloquante, sinon `INDISPONIBLE`.
+
+        Exceptions :
+        - ValidationException : si `caution_restituee` est négative/booléenne/non entière, emprunt introuvable ou déjà rendu, caution supérieure au plafond, `nouvel_etat` invalide, `date_du_retour` invalide ou antérieure à `date_debut`, ou objet introuvable.
+        """
+
         if (
             not isinstance(caution_restituee, int)
             or isinstance(caution_restituee, bool)
@@ -401,7 +463,19 @@ class EmpruntService:
         id_emprunt: Any,
         jours: int | None = None,
     ) -> Emprunt:
-        """Prolonge la date de retour prévue d'un emprunt actif."""
+
+        """Signature : def prolonger_emprunt(self, id_emprunt: Any, jours: int | None = None) -> Emprunt
+
+        Résumé : Prolonge une unique fois la date de retour prévue d'un emprunt actif sans réservation bloquante (EF-EMP-PROLONG — à adapter).
+
+        PRE : `self._emprunt_repo` est initialisé.
+
+        POST : Ajoute `jours` (ou `self._duree_prolongation_jours`) à `date_prevu_retour`, marque `a_ete_prolonge = True`, actualise `update_at` et enregistre l'emprunt.
+
+        Exceptions :
+        - ValidationException : si l'emprunt est introuvable, déjà rendu, déjà prolongé, bloqué par une réservation, ou si la durée est `<= 0`.
+        """
+
         emprunt = self._emprunt_repo.get_by_id(id_emprunt)
 
         if emprunt is None:

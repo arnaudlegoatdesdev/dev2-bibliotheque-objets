@@ -5,7 +5,18 @@ from typing import Iterable
 
 
 def next_prefixed_id(prefix: str, existing_ids: Iterable[str], width: int = 4) -> str:
-    """Génère le prochain identifiant séquentiel avec préfixe, ex. MEM-0001 -> MEM-0002."""
+    """Signature : def next_prefixed_id(prefix: str, existing_ids: Iterable[str], width: int = 4) -> str
+
+    Résumé : Calcule le prochain identifiant séquentiel formaté avec un préfixe à partir des identifiants existants.
+
+    PRE : `prefix` est une chaîne non vide, `existing_ids` est itérable, et `width` est un entier strictement positif.
+
+    POST : Ne modifie rien ; retourne `"{PREFFIXE}-{max_num + 1:0{width}d}"` en ignorant les entrées `None` ou non correspondantes.
+
+    Exceptions :
+    - AttributeError : si `prefix` est `None` ou n'expose pas `.strip()`.
+    - ValueError : si `width <= 0` ou invalide pour le formatage numérique.
+    """
     clean_prefix = prefix.strip().upper().rstrip("-")
     pattern = re.compile(rf"^{re.escape(clean_prefix)}-(\d+)$", re.IGNORECASE)
 

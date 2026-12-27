@@ -66,7 +66,6 @@ def _serialize_user_detail(user: Any) -> dict[str, Any]:
         "update_at": update_at_str,
     }
     return detail
-
 class UserService:
 
     def __init__(
@@ -74,18 +73,13 @@ class UserService:
         repository: UserRepository,
         password_hasher: PasswordHasher | None = None,
     ) -> None:
-        """Initialise le service utilisateur avec son dépôt et son service de hashage.
-
-        PRE :
-        - `repository` est une instance valide de `UserRepository`.
-        - `password_hasher`, s'il est fourni, est une instance valide de `PasswordHasher`.
-
-        POST :
-        - Les dépendances sont enregistrées pour exécuter les opérations utilisateur.
-
-        RAISES :
-        - ValidationException : si `repository` ou `password_hasher` est invalide.
-        - StorageException : si `PasswordHasher` ne peut pas s'initialiser.
+        """Signature : def __init__(self, repository: UserRepository, password_hasher: PasswordHasher | None = None) -> None
+        Résumé : Initialise le service utilisateur avec son dépôt et son service de hashage (EF-USR-INIT — à adapter).
+        PRE : Aucune contrainte préalable au-delà des contrôles de type effectués sur `repository` et `password_hasher`.
+        POST : Affecte `self._repository` et `self._password_hasher` (instancié si `None`) ; ne modifie aucun stockage.
+        Exceptions :
+        - ValidationException : si `repository` n'est pas un `UserRepository` ou si `password_hasher` (lorsque non `None`) n'est pas un `PasswordHasher`.
+        - StorageException : si `PasswordHasher()` échoue lors de son initialisation.
         """
         if not isinstance(repository, UserRepository):
             raise ValidationException("Le dépôt utilisateur (UserRepository) est invalide.")
@@ -262,40 +256,28 @@ class UserService:
         return profile
 
     def list_users_detailed(self) -> list[dict[str, Any]]:
-        """Retourne la liste détaillée de tous les utilisateurs enregistrés.
-
-        PRE :
-        - Le dépôt (`repository`) est initialisé et accessible.
-
-        POST :
-        - Retourne une liste de dictionnaires contenant les informations détaillées
-          de chaque utilisateur, sans `password` ni `password_hash`.
-
-        RAISES :
-        - ApplicationException : si la lecture ou le format JSON échoue (`JsonFormatException`,
-          `StorageException`).
+        """Signature : def list_users_detailed(self) -> list[dict[str, Any]]
+        Résumé : Retourne la liste détaillée de tous les utilisateurs enregistrés sans exposer mot de passe ni hash .
+        PRE : `self._repository` est initialisé et expose `list_users()`.
+        POST : Ne modifie rien ; retourne une liste de dictionnaires sérialisés.
+        Exceptions :
+        - JsonFormatException / StorageException : en cas d'erreur de lecture ou de format JSON.
         """
         users = self._repository.list_users()
         return [_serialize_user_detail(user) for user in users]
 
     def search_users(
-            self,
-            nom: str | None = None,
-            matricule: str | None = None,
+        self,
+        nom: str | None = None,
+        matricule: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Recherche des utilisateurs selon le nom et/ou le matricule (insensible à la casse).
-
-        PRE :
-        - Le dépôt (`repository`) est initialisé et accessible.
-        - Au moins l'un de `nom` ou `matricule` est fourni et non vide après `strip()`.
-
-        POST :
-        - Retourne une liste de dictionnaires détaillés (sans mot de passe ni hash)
-          correspondant aux critères fournis.
-
-        RAISES :
+        """Signature : def search_users(self, nom: str | None = None, matricule: str | None = None) -> list[dict[str, Any]]
+        Résumé : Recherche des utilisateurs par sous-chaîne de nom et/ou matricule (insensible à la casse).
+        PRE : `self._repository` est initialisé ; au moins `nom` ou `matricule` est non vide après `.strip()`.
+        POST : Ne modifie rien ; retourne une liste de dictionnaires détaillés correspondants sans mot de passe ni hash.
+        Exceptions :
         - ValidationException : si ni `nom` ni `matricule` n'est renseigné.
-        - ApplicationException : si l'accès ou la lecture du stockage JSON échoue.
+        - JsonFormatException / StorageException : en cas d'erreur d'accès ou de lecture du dépôt.
         """
         normalized_nom = nom.strip().lower() if nom else ""
         normalized_matricule = matricule.strip().lower() if matricule else ""
@@ -314,7 +296,7 @@ class UserService:
 
             nom_ok = not normalized_nom or (normalized_nom in user_nom)
             matricule_ok = not normalized_matricule or (
-                    normalized_matricule == user_matricule or normalized_matricule in user_matricule
+                normalized_matricule == user_matricule or normalized_matricule in user_matricule
             )
 
             if nom_ok and matricule_ok:
@@ -323,44 +305,26 @@ class UserService:
         return matches
 
     def create_user(
-            self,
-            nom: str,
-            prenom: str,
-            date_naissance: date | str,
-            email: str,
-            password: str,
-            telephone: int | str,
-            image: str | None = None,
-            role: RoleUser | None = None,
+        self,
+        nom: str,
+        prenom: str,
+        date_naissance: date | str,
+        email: str,
+        password: str,
+        telephone: int | str,
+        image: str | None = None,
+        role: RoleUser | None = None,
     ) -> dict[str, Any]:
+        """Signature : def create_user(self, nom: str, prenom: str, date_naissance: date | str, email: str, password: str, telephone: int | str, image: str | None = None, role: RoleUser | None = None) -> dict[str, Any]
+        Résumé : Valide les champs, hache le mot de passe, vérifie l'unicité de l'e-mail, crée l'utilisateur et le persiste.
+        PRE : `self._repository` et `self._password_hasher` sont initialisés.
+        POST : Ajoute le nouvel utilisateur dans `self._repository` avec mot de passe haché et retourne `{"success": True, "message": ..., "user": ...}` sans secret.
+        Exceptions :
+        - ValidationException : si un champ obligatoire, la date, l'e-mail, le téléphone, l'image ou le rôle est invalide.
+        - InvalidPasswordException : si `password` ne respecte pas la politique de sécurité.
+        - UserAlreadyExistsException : si un compte utilise déjà `email`.
+        - UserNotFoundException / StorageException / JsonFormatException : selon l'accès au dépôt.
         """
-        Crée un nouvel utilisateur, hache son mot de passe
-        et l'enregistre dans le JSON.
-
-        PRE :
-            - nom, prenom, date_naissance, email, password
-              et telephone sont renseignés.
-            - image est facultative.
-            - email possède un format valide et est unique.
-            - password respecte la politique de sécurité.
-            - Le fichier JSON est accessible et valide.
-
-        POST :
-            - Un identifiant unique est généré.
-            - Le mot de passe est hashé avec un sel unique.
-            - L'image est enregistrée si elle est fournie.
-            - Si aucune image n'est fournie, sa valeur est None.
-            - L'utilisateur est enregistré dans le fichier JSON.
-            - Retourne un profil public sans mot de passe ni hash.
-
-        RAISES :
-            - ValidationException
-            - InvalidPasswordException
-            - UserAlreadyExistsException
-            - StorageException
-            - JsonFormatException
-        """
-
         validated_nom = self._validate_non_empty_text(nom, "nom")
         validated_prenom = self._validate_non_empty_text(prenom, "prenom")
         validated_dob = self._validate_date_naissance(date_naissance)
@@ -413,20 +377,13 @@ class UserService:
         }
 
     def _generate_matricule(self, role: RoleUser) -> str:
-        """Génère un matricule unique et structuré selon le rôle utilisateur.
-
-        PRE :
-        - `role` est `RoleUser.ADMINISTRATEUR` ou `RoleUser.BENEVOLE`.
-        - Le dépôt utilisateur est accessible et valide.
-
-        POST :
-        - Retourne un matricule unique (ex. `ADM-2026-0001` ou `BEN-2026-0001`)
-          non encore attribué dans le stockage JSON.
-
-        RAISES :
-        - ValidationException : si `role` ne nécessite pas de matricule.
-        - StorageException : en cas d'erreur de lecture du dépôt.
-        - JsonFormatException : si le fichier JSON est mal formaté.
+        """Signature : def _generate_matricule(self, role: RoleUser) -> str
+        Résumé : Génère un matricule unique de la forme `ADM-AAAA-NNNN` ou `BEN-AAAA-NNNN`.
+        PRE : `self._repository` est initialisé et expose `list_users()`.
+        POST : Ne modifie pas le dépôt ; retourne un matricule non encore attribué.
+        Exceptions :
+        - ValidationException : si `role` n'est ni `ADMINISTRATEUR` ni `BENEVOLE`.
+        - StorageException / JsonFormatException : en cas d'erreur de lecture du dépôt.
         """
         prefix_map: dict[RoleUser, str] = {
             RoleUser.ADMINISTRATEUR: "ADM",
@@ -451,7 +408,6 @@ class UserService:
                 return candidate
             sequence += 1
 
-
     _EDITABLE_FIELDS = frozenset({"telephone", "image"})
     _PROTECTED_FIELDS = frozenset(
         {
@@ -471,18 +427,12 @@ class UserService:
     )
 
     def _validate_update_payload(self, updates: dict[str, Any]) -> dict[str, Any]:
-        """Valide et filtre les champs modifiables du profil utilisateur (telephone et image).
-
-        PRE :
-        - `updates` est un dictionnaire non vide contenant uniquement des clés parmi
-          `telephone` et `image`.
-
-        POST :
-        - Retourne un dictionnaire contenant uniquement les champs `telephone` et/ou `image` validés.
-
-        RAISES :
-        - ValidationException : si `updates` n'est pas un dictionnaire non vide, contient
-          un champ non modifiable ou présente une valeur invalide.
+        """Signature : def _validate_update_payload(self, updates: dict[str, Any]) -> dict[str, Any]
+        Résumé : Valide et filtre un dictionnaire de modification afin de n'autoriser que `telephone` et `image`.
+        PRE : Aucune contrainte préalable au-delà du contrôle de `updates`.
+        POST : Ne modifie rien ; retourne un dictionnaire contenant uniquement les champs validés.
+        Exceptions :
+        - ValidationException : si `updates` n'est pas un dictionnaire non vide, contient un champ interdit ou une valeur invalide.
         """
         if not isinstance(updates, dict) or not updates:
             raise ValidationException(
@@ -513,23 +463,15 @@ class UserService:
         session_id: str | None = None,
         auth_service: Any | None = None,
     ) -> dict[str, Any]:
-        """Active ou désactive un utilisateur retrouvé par son matricule.
-
-        PRE :
-        - `matricule` est non vide et correspond à un utilisateur existant.
-        - `statut` est une valeur valide de `StatutUser` (`ACTIF` ou `INACTIF`).
-        - Si `auth_service` est fourni, `admin_id` et `session_id` doivent correspondre
-          à une session active d'un administrateur.
-
-        POST :
-        - Le statut de l'utilisateur ciblé par `matricule` est mis à jour et persisté en JSON.
-
-        RAISES :
-        - ValidationException : si `matricule` ou `statut` est vide/invalide.
-        - UserNotFoundException : si aucun utilisateur ne possède ce matricule.
-        - AuthenticationException / AdministratorRequiredException : si la session ou les droits
-          administrateur sont absents ou invalides.
-        - ApplicationException : en cas d'erreur d'accès ou d'écriture JSON.
+        """Signature : def set_user_status_by_matricule(self, matricule: str, statut: StatutUser | str, admin_id: str | None = None, session_id: str | None = None, auth_service: Any | None = None) -> dict[str, Any]
+        Résumé : Résout l'utilisateur par matricule puis délègue la mise à jour de son statut (`ACTIF` ou `INACTIF`) à `set_user_status`.
+        PRE : `self._repository` est initialisé et expose `list_users()`.
+        POST : Met à jour et persiste le statut de l'utilisateur ciblé (et révoque ses sessions si `INACTIF` et `auth_service` le supporte).
+        Exceptions :
+        - ValidationException : si `matricule`, l'identifiant interne ou `statut` est vide/invalide.
+        - UserNotFoundException : si aucun utilisateur ne correspond à `matricule`.
+        - AuthenticationException / AdministratorRequiredException : si les contrôles de session/rôle via `auth_service` échouent.
+        - ApplicationException : en cas d'erreur d'accès ou d'écriture du dépôt.
         """
         clean_matricule = str(matricule or "").strip()
         if not clean_matricule:
@@ -565,31 +507,22 @@ class UserService:
         )
 
     def set_user_status(
-            self,
-            id_user: str,
-            statut: StatutUser | str,
-            admin_id: str | None = None,
-            session_id: str | None = None,
-            auth_service: Any | None = None,
+        self,
+        id_user: str,
+        statut: StatutUser | str,
+        admin_id: str | None = None,
+        session_id: str | None = None,
+        auth_service: Any | None = None,
     ) -> dict[str, Any]:
-        """Active ou désactive un utilisateur (`ACTIF` ou `INACTIF`) et persiste en JSON.
-
-        PRE :
-        - `id_user` identifie un utilisateur existant.
-        - `statut` est une valeur valide de `StatutUser` (`ACTIF` ou `INACTIF`).
-        - Si `auth_service` est fourni, `admin_id` et `session_id` doivent correspondre
-          à une session active d'un administrateur.
-
-        POST :
-        - Le statut de l'utilisateur est mis à jour dans le fichier JSON avec `update_at` actualisé.
-        - Si le compte est désactivé (`INACTIF`), ses sessions actives éventuelles sont fermées.
-
-        RAISES :
-        - ValidationException : si `id_user` ou `statut` est invalide.
-        - UserNotFoundException : si l'utilisateur cible n'existe pas.
-        - AuthenticationException / AdministratorRequiredException : si la session ou les droits
-          administrateur sont absents ou invalides lorsque `auth_service` est utilisé.
-        - ApplicationException : en cas d'erreur d'accès ou d'écriture JSON.
+        """Signature : def set_user_status(self, id_user: str, statut: StatutUser | str, admin_id: str | None = None, session_id: str | None = None, auth_service: Any | None = None) -> dict[str, Any]
+        Résumé : Active ou désactive un utilisateur (`ACTIF` ou `INACTIF`), vérifie éventuellement les droits administrateur et révoque ses sessions si désactivé.
+        PRE : `self._repository` est initialisé ; si `auth_service` est fourni, il expose les méthodes de vérification de session utilisées.
+        POST : Met à jour `statut` et `update_at` dans `self._repository`, révoque les sessions actives si `INACTIF`, et retourne `{"success": True, "message": ..., "user": ...}`.
+        Exceptions :
+        - ValidationException : si `id_user` ou `statut` est vide/invalide.
+        - AuthenticationException : si `auth_service` est fourni et la session/administrateur est invalide ou inactive.
+        - AdministratorRequiredException : si l'acteur n'a pas le rôle `RoleUser.ADMINISTRATEUR`.
+        - UserNotFoundException / ApplicationException : si l'utilisateur cible ou l'administrateur est introuvable ou en cas d'erreur de stockage.
         """
         clean_id = str(id_user or "").strip()
         if not clean_id:
@@ -637,9 +570,9 @@ class UserService:
         self._repository.update(user)
 
         if (
-                target_status == StatutUser.INACTIF
-                and auth_service is not None
-                and hasattr(auth_service, "revoke_user_sessions")
+            target_status == StatutUser.INACTIF
+            and auth_service is not None
+            and hasattr(auth_service, "revoke_user_sessions")
         ):
             auth_service.revoke_user_sessions(clean_id)
 
@@ -651,15 +584,22 @@ class UserService:
         }
 
     def update_user_profile(
-            self,
-            id_user: str,
-            telephone: str | None = None,
-            image: str | None = None,
-            session_id: str | None = None,
-            auth_service: Any | None = None,
+        self,
+        id_user: str,
+        telephone: str | None = None,
+        image: str | None = None,
+        session_id: str | None = None,
+        auth_service: Any | None = None,
     ) -> dict[str, Any]:
-        """Met à jour uniquement le téléphone et l'image d'un utilisateur ciblé."""
-
+        """Signature : def update_user_profile(self, id_user: str, telephone: str | None = None, image: str | None = None, session_id: str | None = None, auth_service: Any | None = None) -> dict[str, Any]
+        Résumé : Met à jour le téléphone et/ou l'image d'un utilisateur après contrôle d'autorisation optionnel et persiste en dépôt.
+        PRE : `self._repository` est initialisé ; si `auth_service` est fourni, il expose `get_current_user(session_id)`.
+        POST : Met à jour `telephone` (si non `None` et non vide), `image` (si non `None`, `None` si vide) et `update_at` dans `self._repository`, puis retourne `{"success": True, ...}`.
+        Exceptions :
+        - ValidationException : si `id_user` est vide/invalide ou si `telephone` fourni est vide après `.strip()`.
+        - AuthenticationException : si l'acteur est inactif ou n'a pas les droits pour modifier un autre utilisateur.
+        - UserNotFoundException / StorageException : si l'acteur ou l'utilisateur cible est introuvable ou en cas d'erreur de stockage.
+        """
         if not isinstance(id_user, str) or not id_user.strip():
             raise ValidationException("L'identifiant utilisateur est requis.")
 
@@ -693,7 +633,8 @@ class UserService:
             clean_tel = telephone.strip()
             if not clean_tel:
                 raise ValidationException("Le numéro de téléphone ne peut pas être vide.")
-            user.telephone = clean_tel
+
+            user.telephone = self._validate_telephone( clean_tel)
 
         if image is not None:
             user.image = image.strip() or None
@@ -721,7 +662,13 @@ class UserService:
 
 
 def _generate_admin_matricule(repository: UserRepository) -> str:
-    """Génère un matricule administrateur unique de la forme ADM-AAAA-NNNN."""
+    """Signature : def _generate_admin_matricule(repository: UserRepository) -> str
+    Résumé : Génère un matricule administrateur unique de la forme `ADM-AAAA-NNNN`.
+    PRE : `repository` est initialisé et expose `list_users()`.
+    POST : Ne modifie pas le dépôt ; retourne un matricule administrateur non encore attribué.
+    Exceptions :
+    - StorageException / JsonFormatException : en cas d'erreur de lecture du dépôt.
+    """
     year = date.today().year
     prefix = f"ADM-{year}-"
     existing_users = repository.list_users()
@@ -738,24 +685,19 @@ def _generate_admin_matricule(repository: UserRepository) -> str:
             return candidate
         sequence += 1
 
+
 def ensure_default_admin(
     user_service: UserService,
     repository: UserRepository,
     email: str = "admin@gmail.com",
     password: str = "1234",
 ) -> None:
-    """Crée le compte administrateur par défaut s'il n'existe pas encore.
-
-    PRE :
-    - `user_service` et `repository` sont initialisés et valides.
-    - `email` et `password` sont non vides et conformes à la politique du hasher.
-
-    POST :
-    - Le compte administrateur `email` existe dans le fichier JSON avec un matricule
-      valide et un mot de passe haché.
-
-    RAISES :
-    - ApplicationException : si la création ou la persistance échoue.
+    """Signature : def ensure_default_admin(user_service: UserService, repository: UserRepository, email: str = "admin@gmail.com", password: str = "1234") -> None
+    Résumé : Garantit l'existence d'un compte administrateur par défaut dans le dépôt.
+    PRE : `user_service` et `repository` sont initialisés ; `email` et `password` sont non vides.
+    POST : Si aucun compte ne correspond à `email`, crée l'administrateur par défaut avec mot de passe haché ; retourne sans erreur si déjà présent ou en cas de collision (`UserAlreadyExistsException`).
+    Exceptions :
+    - ValidationException / InvalidPasswordException / StorageException / JsonFormatException : si la création ou l'accès au dépôt échoue.
     """
     normalized_email = email.strip().lower()
     try:
@@ -763,7 +705,6 @@ def ensure_default_admin(
         return
     except UserNotFoundException:
         pass
-
 
     try:
         user_service.create_user(
@@ -774,7 +715,7 @@ def ensure_default_admin(
             password=password,
             telephone="0000000000",
             image="avatars/admin.png",
-            role=RoleUser.ADMINISTRATEUR
+            role=RoleUser.ADMINISTRATEUR,
         )
     except UserAlreadyExistsException:
         return

@@ -21,6 +21,19 @@ class ObjetService:
         categorie_repo: Any | None = None,
         retired_repo: ObjetRepository | None = None,
     ) -> None:
+
+        """Signature : def __init__(self, objet_repo: ObjetRepository, auth_service: AuthService | None = None, type_objet_repo: Any | None = None, categorie_repo: Any | None = None, retired_repo: ObjetRepository | None = None) -> None
+
+        Résumé : Initialise le service du catalogue d'objets avec son dépôt obligatoire, ses dépôts optionnels et le cache des objets retirés.
+
+        PRE : Aucune contrainte préalable au-delà du contrôle de non-nullité de `objet_repo`.
+
+        POST : Affecte `self._objet_repo`, `self._auth_service`, `self._type_objet_repo`, `self._categorie_repo`, `self._retired_repo` et initialise `self._retired_cache = []` ; ne modifie aucun dépôt.
+
+        Exceptions :
+        - ValidationException : si `objet_repo` est `None`.
+        """
+
         if objet_repo is None:
             raise ValidationException("Le dépôt du catalogue d'objets est requis.")
         self._objet_repo = objet_repo
@@ -147,7 +160,17 @@ class ObjetService:
         id_categorie_valeur: str,
         session_id: str | None = None,
     ) -> dict[str, Any]:
-        """Crée et persiste un nouvel objet dans le catalogue."""
+
+        """Signature : def create_objet(self, nom: str, description: str, id_type_objet: str, id_categorie_valeur: str, session_id: str | None = None) -> dict[str, Any]
+        Résumé : Valide les champs, vérifie la session et les références optionnelles, génère un identifiant `OBJ` et persiste un nouvel objet.
+        PRE : `self._objet_repo` est initialisé ; `self._auth_service` est fourni et expose `get_current_user`.
+        POST : Ajoute le nouvel `Objet` dans `self._objet_repo` avec matricule normalisé en majuscules et retourne sa représentation dictionnaire.
+        Exceptions :
+        - ValidationException : si `nom`, `description`, `id_type_objet`, `id_categorie_valeur`, `session_id` ou le matricule est invalide/vide, ou si `self._auth_service` est `None`.
+        - AuthenticationException : si la session est invalide, expirée ou inactive.
+        - NotFoundException / StorageException : selon l'implémentation des dépôts lors de la vérification des références ou de l'ajout.
+        """
+
         clean_nom = self._validate_nom(nom)
         clean_description = self._validate_description(description)
         clean_type_id = self._validate_id(
@@ -192,7 +215,20 @@ class ObjetService:
         etat: EtatObjet | None = None,
         statut: StatutObjet | None = None,
     ) -> dict[str, Any]:
-        """Met à jour les champs modifiables d'un objet existant."""
+
+        """Signature : def update_objet(self, id_objet: Any, nom: str | None = None, description: str | None = None, etat: EtatObjet | None = None, statut: StatutObjet | None = None) -> dict[str, Any]
+
+        Résumé : Met à jour les champs non `None` d'un objet existant et actualise `update_at` dans le dépôt.
+
+        PRE : `self._objet_repo` est initialisé et expose `get_by_id` et `update`.
+
+        POST : Met à jour l'objet dans `self._objet_repo` avec `update_at = datetime.today()` et retourne sa représentation dictionnaire.
+
+        Exceptions :
+        - ValidationException : si `id_objet`, `nom`, `description` ou `etat` (lorsque non `None`) est invalide.
+        - NotFoundException / StorageException : selon l'implémentation du dépôt lors de la lecture ou de la mise à jour.
+        """
+
         clean_id = self._validate_id(id_objet)
         objet = self._objet_repo.get_by_id(clean_id)
 
@@ -214,7 +250,20 @@ class ObjetService:
         id_objet: Any,
         etat: EtatObjet | str,
     ) -> dict[str, Any]:
-        """Modifie l'état (`EtatObjet`) d'un objet et adapte automatiquement son `StatutObjet`."""
+
+        """Signature : def changer_etat_objet(self, id_objet: Any, etat: EtatObjet | str) -> dict[str, Any]
+
+        Résumé : Modifie l'état d'un objet non emprunté et ajuste automatiquement son statut entre `DISPONIBLE` et `INDISPONIBLE`.
+
+        PRE : `self._objet_repo` est initialisé et expose `get_by_id` et `update`.
+
+        POST : Si l'objet n'est pas `EMPRUNTE`, met à jour `etat`, `statut` (`DISPONIBLE` pour `BON_ETAT`/`USURE_NORMALE`, sinon `INDISPONIBLE`) et `update_at` dans `self._objet_repo` ; si l'objet est `EMPRUNTE`, `objet.etat` peut avoir été muté en mémoire mais le dépôt n'est pas modifié.
+
+        Exceptions :
+        - ValidationException : si `id_objet` est invalide, `etat` est invalide ou l'objet est actuellement `EMPRUNTE`.
+        - ValueError : si `etat` est une `str` ne correspondant à aucune valeur exacte de `EtatObjet`.
+        """
+
         clean_id = self._validate_id(id_objet)
         objet = self._objet_repo.get_by_id(clean_id)
 
@@ -243,16 +292,51 @@ class ObjetService:
         return self._to_dict(updated)
 
     def list_objets(self) -> list[dict[str, Any]]:
-        """Retourne la liste des objets actifs du catalogue."""
+
+        """Signature : def list_objets(self) -> list[dict[str, Any]]
+
+        Résumé : Retourne tous les objets actifs du catalogue sous forme de liste de dictionnaires.
+
+        PRE : `self._objet_repo` est initialisé et expose `list_all()`.
+
+        POST : Ne modifie rien ; retourne une liste (éventuellement vide) de dictionnaires.
+
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `list_all()`.
+        """
         return [self._to_dict(item) for item in self._objet_repo.list_all()]
 
     def get_objet(self, id_objet: Any) -> dict[str, Any]:
-        """Récupère un objet par son identifiant."""
+
+        """Signature : def get_objet(self, id_objet: Any) -> dict[str, Any]
+
+        Résumé : Récupère et sérialise un objet du catalogue par son identifiant.
+
+        PRE : `self._objet_repo` est initialisé et expose `get_by_id(id_objet)`.
+
+        POST : Ne modifie rien ; retourne le dictionnaire de l'objet trouvé.
+
+        Exceptions :
+        - ValidationException : si `id_objet` est vide, `None`, booléen ou invalide.
+        - NotFoundException / StorageException : selon l'implémentation du dépôt.
+        """
+
         clean_id = self._validate_id(id_objet)
         return self._to_dict(self._objet_repo.get_by_id(clean_id))
 
     def list_objets_retires(self) -> list[dict[str, Any]]:
-        """Retourne la liste des objets archivés / retirés."""
+
+        """Signature : def list_objets_retires(self) -> list[dict[str, Any]]
+
+        Résumé : Retourne la liste des objets archivés ou retirés depuis le dépôt dédié ou le cache mémoire.
+
+        PRE : `self._retired_cache` est initialisé ; `self._retired_repo` (si non `None`) expose `list_all()`.
+
+        POST : Ne modifie rien ; retourne une liste de dictionnaires.
+
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `self._retired_repo.list_all()`.
+        """
         if self._retired_repo is not None:
             return [self._to_dict(item) for item in self._retired_repo.list_all()]
         return [self._to_dict(item) for item in self._retired_cache]

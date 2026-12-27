@@ -8,7 +8,17 @@ from typing import Any
 
 
 def _add_one_year(start_date: date) -> date:
-    """Ajoute exactement 1 an en gérant le 29 février des années bissextiles."""
+    """Signature : def _add_one_year(start_date: date) -> date
+
+    Résumé : Ajoute exactement un an à une date en ramenant le 29 février au 28 février.
+
+    PRE : `start_date` est une instance de `date` valide.
+
+    POST : Ne modifie rien ; retourne une `date` à `year + 1` (ou `28 février` si `start_date` est un `29 février`).
+
+    Exceptions :
+    - Aucune exception levée pour une `date` valide.
+    """
     try:
         return start_date.replace(year=start_date.year + 1)
     except ValueError:
@@ -16,7 +26,18 @@ def _add_one_year(start_date: date) -> date:
 
 
 def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str:
-    """Récupère et valide le matricule de l'utilisateur connecté via `session_id`."""
+    """Signature : def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str
+
+    Résumé : Résout et normalise le matricule du bénévole connecté à partir de `session_id`.
+
+    PRE : `auth_service` (si non `None`) expose `get_current_user(session_id)`.
+
+    POST : Ne modifie pas les dépôts ; retourne le matricule en majuscules sans espaces superflus.
+
+    Exceptions :
+    - ValidationException : si `session_id` est vide/mauvais type, `auth_service` est `None`, ou le matricule est absent/vide.
+    - AuthenticationException : si la session est invalide, expirée ou inactive (propagée depuis `auth_service`).
+    """
     if not isinstance(session_id, str) or not session_id.strip():
         raise ValidationException("L'identifiant de session (session_id) est requis.")
     if auth_service is None:
@@ -34,7 +55,7 @@ def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str:
 
 
 class AbonnementService:
-    """Service métier pour la gestion des abonnements (validité 1 an et `mat_benevole`)."""
+    """Service métier pour la gestion des abonnements """
 
     def __init__(
         self,
@@ -43,6 +64,18 @@ class AbonnementService:
         membre_repo: Any,
         auth_service: Any | None = None,
     ) -> None:
+        """Signature : def __init__(self, abonnement_repo: Any, formule_repo: Any, membre_repo: Any, auth_service: Any | None = None) -> None
+
+        Résumé : Initialise le service d'abonnements avec ses dépôts et le service d'authentification optionnel.
+
+        PRE : Aucune contrainte préalable au-delà du contrôle de non-nullité des dépôts requis.
+
+        POST : Affecte `self._abonnement_repo`, `self._formule_repo`, `self._membre_repo` et `self._auth_service`.
+
+        Exceptions :
+        - ValidationException : si `abonnement_repo`, `formule_repo` ou `membre_repo` est `None`.
+        """
+
         if abonnement_repo is None:
             raise ValidationException("Le dépôt des abonnements est requis.")
         if formule_repo is None:
@@ -115,7 +148,19 @@ class AbonnementService:
         id_type_abonnement: str | None = None,
     ) -> dict[str, Any]:
 
-        """Renouvelle un abonnement expiré ou suspendu pour 1 an à partir de la date actuelle."""
+        """Signature : def renew_abonnement(self, session_id: str, id_abonnement: str, id_type_abonnement: str | None = None) -> dict[str, Any]
+
+        Résumé : Renouvelle un abonnement expiré ou suspendu pour 1 an à compter d'aujourd'hui et met à jour le dépôt.
+
+        PRE : Les dépôts `self._abonnement_repo` et `self._formule_repo` sont initialisés ; `self._auth_service` est configuré pour la résolution du matricule.
+
+        POST : Met à jour la formule (si fournie ou existante), `date_debut` (`date.today()`), `date_fin` (`_add_one_year(date_debut)`), `mat_benevole`, le statut (`ACTIF`) et `update_at` dans `self._abonnement_repo`, puis retourne le dictionnaire de l'abonnement mis à jour.
+
+        Exceptions :
+        - ValidationException : si `session_id` ou `auth_service` est invalide, matricule absent, abonnement introuvable, statut non renouvelable (ni expiré ni suspendu), ou formule vide/invalide.
+        - AuthenticationException : si la session est invalide ou inactive.
+        - StorageException / NotFoundException : selon l'implémentation des dépôts lors de `get_by_id` ou `update`.
+        """
 
         mat_benevole = _resolve_benevole_matricule(self._auth_service, session_id)
         current = self._abonnement_repo.get_by_id(id_abonnement)
@@ -179,7 +224,17 @@ class AbonnementService:
         return result
 
     def resilier_abonnement(self, id_abonnement: str) -> dict[str, Any]:
-        """Résilie / suspend l'abonnement d'un membre en passant son statut à `StatutAbonnement.SUSPENDRE`."""
+        """Signature : def resilier_abonnement(self, id_abonnement: str) -> dict[str, Any]
+
+        Résumé : Résilie / suspend un abonnement existant en passant son statut à `StatutAbonnement.SUSPENDU` (EF-ABO-RESIL — à adapter).
+
+        PRE : `self._abonnement_repo` est initialisé.
+
+        POST : Met à jour le statut de l'abonnement à `StatutAbonnement.SUSPENDU` et `update_at` dans `self._abonnement_repo`, puis retourne le dictionnaire correspondant.
+
+        Exceptions :
+        - ValidationException : si `id_abonnement` est vide/mauvais type, abonnement introuvable, déjà suspendu, ou modèle sans attribut de statut modifiable.
+        """
         clean_id = self._validate_non_empty_str(
             id_abonnement, "L'identifiant de l'abonnement"
         )
@@ -210,9 +265,29 @@ class AbonnementService:
         return self._to_dict(updated)
 
     def list_abonnements(self) -> list[dict[str, Any]]:
-        """Retourne la liste de tous les abonnements."""
+        """Signature : def list_abonnements(self) -> list[dict[str, Any]]
+
+        Résumé : Retourne la liste de tous les abonnements sous forme de dictionnaires.
+
+        PRE : `self._abonnement_repo` est initialisé et expose `list_all()`.
+
+        POST : Ne modifie rien ; retourne une liste de dictionnaires représentant chaque abonnement.
+
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `list_all()`.
+        """
         return [self._to_dict(a) for a in self._abonnement_repo.list_all()]
 
     def get_abonnement(self, id_abonnement: str) -> dict[str, Any]:
-        """Récupère un abonnement par son identifiant."""
+        """Signature : def get_abonnement(self, id_abonnement: str) -> dict[str, Any]
+
+        Résumé : Récupère et sérialise un abonnement par son identifiant (EF-ABO-GET — à adapter).
+
+        PRE : `self._abonnement_repo` est initialisé et expose `get_by_id(id_abonnement)`.
+
+        POST : Ne modifie rien ; retourne le dictionnaire de l'abonnement trouvé.
+
+        Exceptions :
+        - NotFoundException / ValidationException : si l'identifiant est introuvable ou invalide selon le dépôt.
+        """
         return self._to_dict(self._abonnement_repo.get_by_id(id_abonnement))

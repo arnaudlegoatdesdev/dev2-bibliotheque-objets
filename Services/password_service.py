@@ -30,19 +30,17 @@ class PasswordService:
         password_hasher: PasswordHasher | None = None,
         auth_service: AuthService | None = None,
     ) -> None:
-        """Initialise le service de gestion des mots de passe.
+        """Signature : def __init__(self, repository: UserRepository, password_hasher: PasswordHasher | None = None, auth_service: AuthService | None = None) -> None
 
-        PRE :
-        - `repository` est une instance valide de `UserRepository`.
-        - `password_hasher`, s'il est fourni, est une instance valide de `PasswordHasher`.
-        - `auth_service`, s'il est fourni, est une instance valide de `AuthService`.
+        Résumé : Initialise le service de modification des mots de passe avec son dépôt, son hasher et son service d'authentification optionnel.
 
-        POST :
-        - Le service est initialisé avec son dépôt, son service de hashage et son service d'authentification.
+        PRE : Aucune contrainte préalable au-delà des contrôles de type effectués sur les paramètres.
 
-        RAISES :
-        - ValidationException : si un paramètre fourni n'est pas du type attendu.
-        - StorageException : si `PasswordHasher` ne peut pas s'initialiser.
+        POST : Affecte `self._repository`, `self._password_hasher` (instancié si `None`) et `self._auth_service` ; ne modifie aucun stockage.
+
+        Exceptions :
+        - ValidationException : si `repository` n'est pas un `UserRepository`, ou si `password_hasher` / `auth_service` (lorsque non `None`) n'est pas du type attendu.
+        - StorageException : si `PasswordHasher()` échoue lors de son initialisation.
         """
         if not isinstance(repository, UserRepository):
             raise ValidationException("Le dépôt utilisateur (UserRepository) est invalide.")
@@ -88,29 +86,19 @@ class PasswordService:
         new_password: str,
         confirm_password: str,
     ) -> dict[str, Any]:
-        """Modifie le mot de passe de l'utilisateur connecté identifié par `session_id`.
+        """Signature : def change_password(self, session_id: str, current_password: str, new_password: str, confirm_password: str) -> dict[str, Any]
 
-        PRE :
-        - `session_id` correspond à une session authentifiée active.
-        - `current_password` correspond au mot de passe actuel de l'utilisateur connecté.
-        - `new_password` respecte la politique de validation de `PasswordHasher`.
-        - `confirm_password` est strictement identique à `new_password`.
-        - Le fichier JSON des utilisateurs est accessible et valide.
+        Résumé : Vérifie la session et le mot de passe actuel, valide la politique du nouveau mot de passe et persiste son hash salé.
 
-        POST :
-        - `new_password` est hashé avec un sel unique et remplace l'ancien hash dans le JSON.
-        - `update_at` (et `updated_at` si présent) est mis à jour et persisté immédiatement.
-        - L'ancien mot de passe ne permet plus de se connecter.
-        - Retourne un résultat structuré (`{"success": True, ...}`) sans exposer le mot de passe ni le hash.
+        PRE : `self._repository` et `self._password_hasher` sont initialisés ; `self._auth_service` est configuré pour résoudre la session.
 
-        RAISES :
-        - AuthenticationException : si `session_id` est absent, invalide ou si l'utilisateur
-          connecté est introuvable.
-        - InvalidPasswordException : si `current_password` est incorrect, si `new_password` est invalide
-          ou si `confirm_password` ne correspond pas à `new_password`.
-        - UserNotFoundException : si l'utilisateur de la session n'existe plus dans le stockage JSON.
-        - StorageException : en cas d'erreur de lecture ou d'écriture JSON.
-        - JsonFormatException : si le fichier JSON est vide ou mal formaté.
+        POST : Remplace `user.password` par le nouveau hash, met à jour `update_at` (et `updated_at` si présent) dans `self._repository`, et retourne `{"success": True, ...}` sans exposer de secret. En cas d'échec, le dépôt n'est pas modifié.
+
+        Exceptions :
+        - AuthenticationException : si `self._auth_service` est `None`, si la session est invalide/expirée/inactive, ou si l'identifiant utilisateur est introuvable.
+        - InvalidPasswordException : si `current_password` est vide/incorrect, `new_password`/`confirm_password` sont invalides ou non identiques, ou si la politique de mot de passe échoue.
+        - UserNotFoundException : si l'utilisateur de la session n'existe plus dans le dépôt.
+        - StorageException / JsonFormatException : en cas d'erreur de lecture, d'écriture ou de format JSON.
         """
         if self._auth_service is None:
             raise AuthenticationException(
@@ -221,7 +209,23 @@ class PasswordService:
         target_user_id: str,
         new_password: str,
     ) -> dict[str, Any]:
-        """Réinitialise le mot de passe d'un utilisateur ciblé par `target_user_id`."""
+
+        """Signature : def admin_reset_password(self, session_id: str, target_user_id: str, new_password: str) -> dict[str, Any]
+
+        Résumé : Vérifie les droits administrateur de la session, valide la politique et réinitialise le mot de passe d'un utilisateur cible.
+
+        PRE : `self._repository` et `self._password_hasher` sont initialisés ; `self._auth_service` est configuré pour vérifier la session.
+
+        POST : Remplace `target_user.password` par le nouveau hash, met à jour `update_at` (et `updated_at` si présent) dans `self._repository`, et retourne `{"success": True, ...}` sans exposer de secret.
+
+        Exceptions :
+        - AuthenticationException : si `self._auth_service` est `None`, session invalide/inactive, acteur introuvable, compte acteur inactif, ou rôle non administrateur.
+        - ValidationException : si `target_user_id` est vide ou d'un mauvais type.
+        - InvalidPasswordException : si `new_password` ne respecte pas la politique de mot de passe.
+        - UserNotFoundException : si l'acteur ou l'utilisateur cible n'existe plus dans le dépôt.
+        - StorageException / JsonFormatException : en cas d'erreur de lecture, d'écriture ou de format JSON.
+        """
+
         if self._auth_service is None:
             raise AuthenticationException(
                 "Aucun service d'authentification n'est configuré pour vérifier la session."

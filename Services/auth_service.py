@@ -32,18 +32,18 @@ class AuthService:
         repository: UserRepository,
         password_hasher: PasswordHasher | None = None,
     ) -> None:
-        """Initialise le service d'authentification.
+        """Signature : def __init__(self, repository: UserRepository, password_hasher: PasswordHasher | None = None) -> None
 
-        PRE :
-        - `repository` est une instance valide de `UserRepository`.
-        - `password_hasher`, s'il est fourni, est une instance valide de `PasswordHasher`.
+        Résumé : Initialise le service d'authentification et le registre vide des sessions actives.
 
-        POST :
-        - Le service est initialisé avec un registre vide de sessions actives.
+        PRE : Le dépôt utilisateur et, si fourni, le service de hashage sont instanciés ; les écarts de type sont contrôlés.
 
-        RAISES :
-        - ValidationException : si `repository` ou `password_hasher` est invalide.
-        - StorageException : si `PasswordHasher` ne peut pas s'initialiser.
+        POST : Initialise `self._repository`, `self._password_hasher` et un dictionnaire vide `self._active_sessions`.
+
+        Exceptions :
+        - ValidationException : si `repository` n'est pas une instance de `UserRepository` ou si `password_hasher` (non `None`) n'est pas une instance de `PasswordHasher`.
+        - StorageException : si `PasswordHasher()` échoue lors de son initialisation.
+
         """
         if not isinstance(repository, UserRepository):
             raise ValidationException("Le dépôt utilisateur (UserRepository) est invalide.")
@@ -68,15 +68,15 @@ class AuthService:
         return self._password_hasher
 
     def get_role(self, user: User) -> str:
-        """Détermine le rôle effectif d'un utilisateur selon sa classe ou son attribut `role`.
+        """Signature : def get_role(self, user: User) -> str
 
-        PRE :
-        - `user` est une instance de `User` (ou sous-classe).
+        Résumé : Détermine le rôle effectif d'un utilisateur selon sa classe ou son attribut `role`.
 
-        POST :
-        - Retourne la valeur textuelle du rôle (`"administrateur"`, `"bénévole"` ou `"utilisateur"`).
+        PRE : Aucune contrainte préalable au-delà du contrôle du type de `user`.
 
-        RAISES :
+        POST : Ne modifie rien ; retourne `"administrateur"`, `"bénévole"` ou `"utilisateur"`.
+
+        Exceptions :
         - ValidationException : si `user` n'est pas une instance de `User`.
         """
         if not isinstance(user, User):
@@ -92,17 +92,16 @@ class AuthService:
         return "utilisateur"
 
     def get_current_user(self, session_id: str) -> User:
-        """Retourne l'entité `User` associée à une session active via son `session_id`.
+        """Signature : def get_current_user(self, session_id: str) -> User
 
-        PRE :
-        - `session_id` est une chaîne non vide correspondant à une session active.
+        Résumé : Résout et retourne l'entité `User` active associée à `session_id`.
 
-        POST :
-        - Retourne l'utilisateur (`User`) lié à `session_id` depuis `self._repository`.
+        PRE : `self._repository` et `self._active_sessions` sont initialisés.
 
-        RAISES :
-        - AuthenticationException : si `session_id` est vide, inexistant ou si l'utilisateur
-          n'existe plus / n'est plus actif.
+        POST : Ne modifie pas le dépôt ; si la session est valide et l'utilisateur `ACTIF`, retourne `User`. Si l'utilisateur est introuvable ou inactif, retire `session_id.strip()` de `self._active_sessions` avant de lever.
+
+        Exceptions :
+        - AuthenticationException : si `session_id` est vide/mauvais type, inexistant, expiré, ou si l'utilisateur est introuvable ou non actif.
         """
         if not isinstance(session_id, str) or not session_id.strip():
             raise AuthenticationException(
@@ -131,15 +130,15 @@ class AuthService:
         return user
 
     def is_administrator(self, user: User) -> bool:
-        """Indique si l'utilisateur possède le rôle administrateur.
+        """Signature : def is_administrator(self, user: User) -> bool
 
-        PRE :
-        - `user` est une instance de `User` (ou sous-classe).
+        Résumé : Indique si l'utilisateur possède le rôle administrateur.
 
-        POST :
-        - Retourne `True` uniquement si l'utilisateur a le rôle administrateur, sinon `False`.
+        PRE : Aucune contrainte préalable au-delà du contrôle délégué à `get_role`.
 
-        RAISES :
+        POST : Ne modifie rien ; retourne `True` si le rôle vaut `"administrateur"`, sinon `False`.
+
+        Exceptions :
         - ValidationException : si `user` n'est pas une instance de `User`.
         """
         return self.get_role(user) == RoleUser.ADMINISTRATEUR.value
@@ -173,20 +172,16 @@ class AuthService:
         }
 
     def login(self, email: str, password: str) -> dict[str, Any]:
-        """Authentifie un utilisateur avec son adresse e-mail et son mot de passe.
+        """Signature : def login(self, email: str, password: str) -> dict[str, Any]
 
-        PRE :
-        - `email` et `password` sont fournis sous forme de chaînes non vides.
-        - Le fichier JSON des utilisateurs est accessible et valide.
+        Résumé : Authentifie un utilisateur par e-mail et mot de passe, ouvre une session en mémoire et retourne ses données sans secret.
 
-        POST :
-        - Si les identifiants sont valides et le compte actif, une session est ouverte
-          et les informations de l'utilisateur (sans `password` ni hash) sont retournées.
-        - Aucune session n'est créée en cas d'échec.
+        PRE : `self._repository` et `self._password_hasher` sont initialisés ; le dépôt JSON est accessible.
 
-        RAISES :
-        - AuthenticationException : si l'e-mail est vide, le mot de passe est vide,
-          l'utilisateur n'existe pas, le mot de passe est incorrect ou le compte est inactif.
+        POST : Si les identifiants sont valides et le compte `ACTIF`, ajoute `session_id -> user.id_user` dans `self._active_sessions` et retourne le payload authentifié. En cas d'échec, `self._active_sessions` n'est pas modifiée.
+
+        Exceptions :
+        - AuthenticationException : si `email` ou `password` est vide/mauvais type, si l'utilisateur est introuvable, inactif, ou si la vérification du mot de passe/hash échoue.
         - StorageException : en cas d'erreur de lecture JSON ou de moteur de hashage.
         - JsonFormatException : si le fichier JSON est vide ou mal formaté.
         """
@@ -233,34 +228,33 @@ class AuthService:
         return self._build_authenticated_payload(user, session_id)
 
     def logout(self, session_id: str) -> None:
-        """Ferme une session authentifiée existante.
+        """Signature : def logout(self, session_id: str) -> None
 
-        PRE :
-        - `session_id` est une chaîne non vide.
+        Résumé : Ferme une session authentifiée existante en la retirant du registre actif.
 
-        POST :
-        - La session associée à `session_id` est supprimée si elle existait.
+        PRE : `self._active_sessions` est initialisé.
 
-        RAISES :
-        - ValidationException : si `session_id` est vide.
+        POST : Supprime `session_id` de `self._active_sessions` s'il y figurait ; ne modifie pas le dépôt utilisateur.
+
+        Exceptions :
+        - ValidationException : si `session_id` n'est pas une chaîne non vide.
         """
         if not isinstance(session_id, str) or not session_id.strip():
             raise ValidationException("L'identifiant de session est requis.")
         self._active_sessions.pop(session_id, None)
 
     def get_authenticated_user(self, session_id: str) -> User:
-        """Récupère l'objet `User` correspondant à une session authentifiée valide.
+        """Signature : def get_authenticated_user(self, session_id: str) -> User
 
-        PRE :
-        - `session_id` correspond à une session active ouverte via `login(...)`.
-        - L'utilisateur lié existe toujours et a le statut `StatutUser.ACTIF`.
+        Résumé : Récupère l'entité `User` fraîchement chargée depuis le dépôt pour une session authentifiée.
 
-        POST :
-        - Retourne l'instance `User` fraîchement chargée depuis le dépôt.
+        PRE : `self._repository` et `self._active_sessions` sont initialisés.
 
-        RAISES :
-        - AuthenticationException : si la session est absente, invalide ou si le compte est inactif.
-        - UserNotFoundException : si l'utilisateur lié n'existe plus dans le stockage.
+        POST : Si `session_id` est présent dans `self._active_sessions` et l'utilisateur est `ACTIF`, retourne `User`. Si l'utilisateur n'est plus actif, supprime `session_id` de `self._active_sessions` avant de lever.
+
+        Exceptions :
+        - AuthenticationException : si `session_id` est vide/mauvais type, absent/expiré de `self._active_sessions`, ou si le compte n'est pas actif.
+        - UserNotFoundException : si l'utilisateur lié n'existe plus dans le dépôt.
         - StorageException : en cas d'erreur de lecture JSON.
         - JsonFormatException : si le fichier JSON est mal formaté.
         """
@@ -279,19 +273,18 @@ class AuthService:
         return user
 
     def require_administrator(self, session_id: str) -> User:
-        """Vérifie qu'une session est authentifiée et appartient à un administrateur.
+        """Signature : def require_administrator(self, session_id: str) -> User
 
-        PRE :
-        - `session_id` correspond à une session active authentifiée.
-        - L'utilisateur authentifié possède le rôle administrateur (`RoleUser.ADMINISTRATEUR`).
+        Résumé : Vérifie qu'une session appartient à un administrateur actif et retourne son entité `User`.
 
-        POST :
-        - Retourne l'instance `User` (administrateur) authentifiée et vérifiée.
+        PRE : `self._repository` et `self._active_sessions` sont initialisés.
 
-        RAISES :
-        - AuthenticationException : si la session n'est pas authentifiée.
-        - AuthorizationException : si l'utilisateur authentifié n'est pas administrateur.
-        - UserNotFoundException : si l'utilisateur lié n'existe plus.
+        POST : Ne modifie pas l'état des sessions (sauf purge d'un compte inactif via `get_authenticated_user`) ; retourne l'administrateur authentifié.
+
+        Exceptions :
+        - AuthenticationException : si la session est absente, invalide, expirée ou inactive.
+        - AuthorizationException : si l'utilisateur authentifié n'a pas le rôle administrateur.
+        - UserNotFoundException : si l'utilisateur lié n'existe plus dans le dépôt.
         - StorageException : en cas d'erreur de lecture JSON.
         - JsonFormatException : si le fichier JSON est mal formaté.
         """

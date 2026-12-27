@@ -14,43 +14,37 @@ except ImportError:  # pragma: no cover
     InvalidHashError = Exception  # type: ignore[assignment,misc]
     VerificationError = Exception  # type: ignore[assignment,misc]
 
-try:
-    import bcrypt
-except ImportError:  # pragma: no cover
-    bcrypt = None  # type: ignore[assignment]
-
 
 class PasswordHasher:
-    """Gère le hashage sécurisé et la vérification des mots de passe."""
+    """Gère le hashage sécurisé et la vérification des mots de passe avec Argon2id."""
 
     MIN_PASSWORD_LENGTH = 8
 
     def __init__(self, min_length: int = MIN_PASSWORD_LENGTH) -> None:
-        """Initialise le service de hashage de mots de passe.
+        """Signature : def __init__(self, min_length: int = MIN_PASSWORD_LENGTH) -> None
 
-        PRE :
-        - `min_length` est un entier strictement positif (`>= 1`).
-        - Au moins une bibliothèque adaptée (`argon2-cffi` ou `bcrypt`) est disponible.
+        Résumé : Initialise le service de hashage avec la longueur minimale requise et le moteur Argon2id.
 
-        POST :
-        - L'instance est prête à hasher avec un sel unique et vérifier les mots de passe.
+        PRE : Aucune contrainte préalable au-delà des contrôles effectués sur `min_length` et l'environnement.
 
-        RAISES :
-        - ValidationException : si `min_length` est invalide.
-        - StorageException : si aucune bibliothèque de hashage sécurisée n'est installée.
+        POST : Initialise `self._min_length` et `self._argon2` ; ne modifie aucun stockage.
+
+        Exceptions :
+- ValidationException : si `min_length` n'est pas un entier strictement positif (`>= 1`) ou est un booléen.
+- StorageException : si `argon2-cffi` n'est pas disponible.
         """
         if not isinstance(min_length, int) or isinstance(min_length, bool) or min_length < 1:
             raise ValidationException(
                 "La longueur minimale du mot de passe doit être un entier supérieur ou égal à 1."
             )
 
-        if Argon2PasswordHasher is None and bcrypt is None:
+        if Argon2PasswordHasher is None:
             raise StorageException(
-                "Aucune bibliothèque de hashage sécurisée (argon2-cffi ou bcrypt) n'est disponible."
+                "La bibliothèque argon2-cffi n'est pas disponible."
             )
 
         self._min_length: int = min_length
-        self._argon2 = Argon2PasswordHasher() if Argon2PasswordHasher is not None else None
+        self._argon2 = Argon2PasswordHasher()
 
     @property
     def min_length(self) -> int:
@@ -58,16 +52,16 @@ class PasswordHasher:
         return self._min_length
 
     def validate_password_policy(self, plain_password: str) -> None:
-        """Vérifie qu'un mot de passe en clair respecte les règles de sécurité minimales.
+        """Signature : def validate_password_policy(self, plain_password: str) -> None
 
-        PRE :
-        - `plain_password` est fourni par l'appelant.
+        Résumé : Vérifie qu'un mot de passe en clair est une chaîne non vide d'au moins `self._min_length` caractères.
 
-        POST :
-        - Aucune exception n'est levée si le mot de passe respecte la politique définie.
+        PRE : `self._min_length` est initialisé.
 
-        RAISES :
-        - InvalidPasswordException : si le mot de passe n'est pas une chaîne valide ou est trop court.
+        POST : Ne modifie rien ; n'émet aucune sortie si la politique est satisfaite.
+
+        Exceptions :
+- InvalidPasswordException : si `plain_password` n'est pas une chaîne non vide ou a une longueur inférieure à `self._min_length`.
         """
         if not isinstance(plain_password, str) or not plain_password:
             raise InvalidPasswordException("Le mot de passe ne peut pas être vide.")
@@ -78,29 +72,22 @@ class PasswordHasher:
             )
 
     def hash_password(self, plain_password: str) -> str:
-        """Hashe un mot de passe en clair avec un sel unique (Argon2id ou bcrypt).
+        """Signature : def hash_password(self, plain_password: str) -> str
 
-        PRE :
-        - `plain_password` est une chaîne valide respectant la politique de mot de passe.
+        Résumé : Valide la politique puis hashe `plain_password` avec un sel unique via Argon2id.
 
-        POST :
-        - Retourne un hash encodé contenant un sel unique aléatoire.
-        - Le mot de passe en clair n'est jamais retourné ni inclus dans un message d'erreur.
+        PRE : `self._argon2` est disponible ; `self._min_length` est initialisé.
 
-        RAISES :
-        - InvalidPasswordException : si le mot de passe ne respecte pas les règles de validité.
-        - StorageException : si le moteur de hashage rencontre une erreur interne.
+        POST : Ne modifie rien ; retourne un hash Argon2id encodé contenant un sel aléatoire.
+
+        Exceptions :
+- InvalidPasswordException : si `plain_password` ne respecte pas la politique de mot de passe.
+- StorageException : en cas d'erreur interne du moteur Argon2.
         """
         self.validate_password_policy(plain_password)
 
         try:
-            if self._argon2 is not None:
-                return self._argon2.hash(plain_password)
-
-            assert bcrypt is not None
-            salt = bcrypt.gensalt()
-            hashed = bcrypt.hashpw(plain_password.encode("utf-8"), salt)
-            return hashed.decode("utf-8")
+            return self._argon2.hash(plain_password)
         except InvalidPasswordException:
             raise
         except Exception as exc:
@@ -109,65 +96,37 @@ class PasswordHasher:
             ) from exc
 
     def verify_password(self, plain_password: str, password_hash: str) -> bool:
-        """Vérifie si un mot de passe en clair correspond au hash enregistré.
+        """Signature : def verify_password(self, plain_password: str, password_hash: str) -> bool
 
-        PRE :
-        - `plain_password` est une chaîne non vide.
-        - `password_hash` est une chaîne non vide représentant un hash existant.
+        Résumé : Vérifie si `plain_password` correspond à un hash Argon2id enregistré.
 
-        POST :
-        - Retourne `True` si le mot de passe correspond au hash, `False` s'il est incorrect.
+        PRE : `self._argon2` est chargé.
 
-        RAISES :
-        - InvalidPasswordException : si `plain_password` ou `password_hash` est vide ou mal formé.
-        - StorageException : si le hash utilise un format non pris en charge par l'environnement.
+        POST : Ne modifie rien ; retourne `True` en cas de correspondance, `False` si la vérification échoue.
+
+        Exceptions :
+- InvalidPasswordException : si `plain_password` est vide, `password_hash` est manquant/mal formé, ou n'utilise pas Argon2.
+- StorageException : en cas d'erreur interne du moteur Argon2.
         """
         if not isinstance(plain_password, str) or not plain_password:
             raise InvalidPasswordException("Le mot de passe fourni est vide.")
         if not isinstance(password_hash, str) or not password_hash.strip():
             raise InvalidPasswordException("Le hash enregistré est manquant ou invalide.")
 
-        # Format Argon2 (ex. $argon2id$...)
-        if password_hash.startswith("$argon2"):
-            if self._argon2 is None:
-                raise StorageException(
-                    "Le format de hash Argon2 n'est pas pris en charge dans cet environnement."
-                )
-            try:
-                return bool(self._argon2.verify(password_hash, plain_password))
-            except VerificationError:
-                return False
-            except InvalidHashError as exc:
-                raise InvalidPasswordException(
-                    "Le format du hash enregistré est invalide."
-                ) from exc
-            except Exception as exc:
-                raise StorageException(
-                    "Erreur lors de la vérification du hash Argon2."
-                ) from exc
+        if not password_hash.startswith("$argon2"):
+            raise InvalidPasswordException(
+                "Le hash enregistré n'utilise pas un format Argon2 reconnu."
+            )
 
-        # Format bcrypt (ex. $2b$... ou $2a$...)
-        if password_hash.startswith(("$2a$", "$2b$", "$2y$")):
-            if bcrypt is None:
-                raise StorageException(
-                    "Le format de hash bcrypt n'est pas pris en charge dans cet environnement."
-                )
-            try:
-                return bool(
-                    bcrypt.checkpw(
-                        plain_password.encode("utf-8"),
-                        password_hash.encode("utf-8"),
-                    )
-                )
-            except ValueError as exc:
-                raise InvalidPasswordException(
-                    "Le format du hash bcrypt est invalide."
-                ) from exc
-            except Exception as exc:
-                raise StorageException(
-                    "Erreur lors de la vérification du hash bcrypt."
-                ) from exc
-
-        raise InvalidPasswordException(
-            "Le hash enregistré n'utilise pas un algorithme de hashage sécurisé reconnu."
-        )
+        try:
+            return bool(self._argon2.verify(password_hash, plain_password))
+        except VerificationError:
+            return False
+        except InvalidHashError as exc:
+            raise InvalidPasswordException(
+                "Le format du hash enregistré est invalide."
+            ) from exc
+        except Exception as exc:
+            raise StorageException(
+                "Erreur lors de la vérification du hash Argon2."
+            ) from exc

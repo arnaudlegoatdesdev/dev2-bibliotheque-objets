@@ -27,14 +27,37 @@ ADRESSE_BELGE_RE = re.compile(
 )
 
 def _add_one_year(start_date: date) -> date:
-    """Ajoute exactement 1 an en gérant le 29 février des années bissextiles."""
+    """Signature : def _add_one_year(start_date: date) -> date
+
+    Résumé : Ajoute exactement un an à une date en ramenant le 29 février au 28 février.
+
+    PRE : `start_date` est une instance de `date` valide.
+
+    POST : Ne modifie rien ; retourne une `date` à `year + 1` (ou `28 février` si `start_date` est un `29 février`).
+
+    Exceptions :
+    - Aucune exception levée pour une `date` valide.
+    """
     try:
         return start_date.replace(year=start_date.year + 1)
     except ValueError:
         return start_date.replace(month=2, day=28, year=start_date.year + 1)
 
 def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str:
-    """Récupère et valide le matricule de l'utilisateur connecté via `session_id`."""
+
+    """Signature : def _resolve_benevole_matricule(auth_service: Any, session_id: str) -> str
+
+    Résumé : Résout et normalise le matricule du bénévole connecté à partir de `session_id`.
+
+    PRE : `auth_service` (si non `None`) expose `get_current_user(session_id)`.
+
+    POST : Ne modifie pas les dépôts ; retourne le matricule en majuscules sans espaces superflus.
+
+    Exceptions :
+    - ValidationException : si `session_id` est vide/mauvais type, `auth_service` est `None`, ou le matricule est absent/vide.
+    - AuthenticationException : si la session est invalide, expirée ou inactive.
+    """
+
     if not isinstance(session_id, str) or not session_id.strip():
         raise ValidationException("L'identifiant de session (session_id) est requis.")
     if auth_service is None:
@@ -61,6 +84,19 @@ class MembreService:
         formule_repo: Any | None = None,
         auth_service: Any | None = None,
     ) -> None:
+
+        """Signature : def __init__(self, membre_repo: Any, abonnement_repo: Any | None = None, formule_repo: Any | None = None, auth_service: Any | None = None) -> None
+
+        Résumé : Initialise le service des membres avec son dépôt obligatoire et ses dépendances optionnelles.
+
+        PRE : Aucune contrainte préalable au-delà du contrôle de non-nullité de `membre_repo`.
+
+        POST : Affecte `self._membre_repo`, `self._abonnement_repo`, `self._formule_repo` et `self._auth_service` ; ne modifie aucun dépôt.
+
+        Exceptions :
+        - ValidationException : si `membre_repo` est `None`.
+        """
+
         if membre_repo is None:
             raise ValidationException("Le dépôt des membres est requis.")
         self._membre_repo = membre_repo
@@ -74,7 +110,20 @@ class MembreService:
         return value.strip()
 
     def validate_adresse_belge(self, adresse: Any) -> str:
-        """Valide et normalise une adresse belge. Lève TypeError si ce n'est pas un str."""
+
+        """Signature : def validate_adresse_belge(self, adresse: Any) -> str
+
+        Résumé : Valide et normalise une adresse postale belge au format 'Rue Numéro [bte X], CP Commune'.
+
+        PRE : Aucune contrainte préalable au-delà de l'appel de méthode.
+
+        POST : Ne modifie rien ; retourne l'adresse normalisée avec espaces condensés et boîte éventuelle.
+
+        Exceptions :
+        - TypeError : si `adresse` n'est pas une instance de `str`.
+        - ValueError : si `adresse` est vide, ne correspond pas au motif belge ou si la rue ne contient aucune lettre.
+        """
+
         if not isinstance(adresse, str):
             raise TypeError(f"L'adresse doit être une chaîne de caractères (str), reçu {type(adresse).__name__}.")
 
@@ -185,7 +234,21 @@ class MembreService:
         adresse: str | None = None,
         date_debut: date | str | None = None,
     ) -> dict[str, Any]:
-        """Crée un membre avec `mat_benevole` issu de la session et son abonnement initial."""
+
+        """Signature : def create_membre_with_abonnement(self, session_id: str, nom: str, prenom: str, id_formule_abonnement: str, email: str | None = None, image: str | None = None, telephone: str | None = None, adresse: str | None = None, date_debut: date | str | None = None) -> dict[str, Any]
+
+        Résumé : Valide les données, vérifie l'unicité de l'e-mail, crée un membre (`MEM`) et son abonnement initial (`ABN`) d'un an avec rollback en cas d'échec.
+
+        PRE : `self._membre_repo`, `self._abonnement_repo`, `self._formule_repo` et `self._auth_service` sont initialisés.
+
+        POST : Persiste le `Membre` et l'`Abonnement` associé dans leurs dépôts respectifs et retourne `{"membre": ..., "abonnement": ...}`. Si la création de l'abonnement échoue, tente de supprimer le membre créé avant de propager l'exception.
+
+        Exceptions :
+        - ValidationException : si un dépôt requis est `None`, `session_id`/matricule invalide, champ obligatoire vide, e-mail/téléphone/date invalide, formule introuvable, ou e-mail déjà utilisé.
+        - AuthenticationException : si la session est invalide, expirée ou inactive.
+        - TypeError / ValueError : si `adresse` est d'un mauvais type ou non conforme au format belge.
+        """
+
         if self._abonnement_repo is None or self._formule_repo is None:
             raise ValidationException(
                 "Les dépôts d'abonnements et de formules sont requis pour créer un membre avec abonnement."
@@ -278,7 +341,20 @@ class MembreService:
         adresse: str | None = None,
         image: str | None = None,
     ) -> dict[str, Any]:
-        """Met à jour les informations d'un membre existant."""
+
+        """Signature : def update_membre(self, id_membre: str, nom: str | None = None, prenom: str | None = None, email: str | None = None, tel: str | None = None, adresse: str | None = None, image: str | None = None) -> dict[str, Any]
+
+        Résumé : Met à jour les champs non `None` d'un membre existant et actualise `update_at` si présent.
+
+        PRE : `self._membre_repo` est initialisé et expose `get_by_id` et `update`.
+
+        POST : Met à jour le membre dans `self._membre_repo` (en positionnant `None` si une chaîne fournie est vide après `.strip()`) et retourne sa représentation dictionnaire.
+
+        Exceptions :
+        - ValidationException : si `nom` ou `prenom` (lorsque non `None`) est vide ou d'un mauvais type.
+        - NotFoundException / StorageException : selon l'implémentation du dépôt lors de la lecture ou de la mise à jour.
+        """
+
         membre = self._membre_repo.get_by_id(id_membre)
 
         if nom is not None:
@@ -301,9 +377,31 @@ class MembreService:
         return self._to_dict(updated)
 
     def list_membres(self) -> list[dict[str, Any]]:
-        """Retourne la liste de tous les membres."""
+
+        """Signature : def list_membres(self) -> list[dict[str, Any]]
+
+        Résumé : Retourne tous les membres sous forme de liste de dictionnaires.
+
+        PRE : `self._membre_repo` est initialisé et expose `list_membres()`.
+
+        POST : Ne modifie rien ; retourne une liste (éventuellement vide) de dictionnaires.
+
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `list_membres()`.
+        """
         return [self._to_dict(m) for m in self._membre_repo.list_membres()]
 
     def get_membre(self, id_membre: str) -> dict[str, Any]:
-        """Retourne un membre par son identifiant."""
+
+        """Signature : def get_membre(self, id_membre: str) -> dict[str, Any]
+
+        Résumé : Récupère et sérialise un membre par son identifiant (EF-MEM-GET — à adapter).
+
+        PRE : `self._membre_repo` est initialisé et expose `get_by_id(id_membre)`.
+
+        POST : Ne modifie rien ; retourne le dictionnaire du membre trouvé.
+
+        Exceptions :
+        - NotFoundException / ValidationException : si l'identifiant est introuvable ou invalide selon le dépôt.
+        """
         return self._to_dict(self._membre_repo.get_by_id(id_membre))

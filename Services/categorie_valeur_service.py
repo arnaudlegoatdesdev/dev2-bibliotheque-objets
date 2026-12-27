@@ -11,13 +11,25 @@ from Services.id_generator import next_prefixed_id
 
 
 class CategorieValeurService:
-    """Service métier pour la gestion des catégories de valeur / types d'objets (F-04)."""
+    """Service métier pour la gestion des catégories de valeur."""
 
     def __init__(
         self,
         categorie_repo: CategorieValeurRepository,
         auth_service: AuthService | None = None,
     ) -> None:
+        """Signature : def __init__(self, categorie_repo: CategorieValeurRepository, auth_service: AuthService | None = None) -> None
+
+        Résumé : Initialise le service de gestion des catégories de valeur avec son dépôt et le service d'authentification optionnel (F-04).
+
+        PRE : Aucune contrainte préalable au-delà du contrôle de non-nullité de `categorie_repo`.
+
+        POST : Affecte `self._categorie_repo` et `self._auth_service` ; ne modifie pas le dépôt.
+
+        Exceptions :
+        - ValidationException : si `categorie_repo` est `None`.
+        """
+
         if categorie_repo is None:
             raise ValidationException("Le dépôt des catégories de valeur est requis.")
         self._categorie_repo = categorie_repo
@@ -67,7 +79,22 @@ class CategorieValeurService:
         description: str,
         montant_caution: int,
     ) -> dict[str, Any]:
-        """Crée et persiste une nouvelle catégorie de valeur avec ID généré."""
+
+        """Signature : def create_categorie(self, session_id: str, titre: str, description: str, montant_caution: int) -> dict[str, Any]
+
+        Résumé : Valide les paramètres, vérifie l'unicité du titre, génère un identifiant `CATV` et persiste une nouvelle catégorie de valeur (F-04).
+
+        PRE : `self._categorie_repo` est initialisé ; `self._auth_service` (si fourni) expose `get_current_user`.
+
+        POST : Ajoute la catégorie dans `self._categorie_repo` avec `id_administrateur` normalisé en majuscules et retourne sa représentation dictionnaire. En cas d'échec, aucune catégorie n'est ajoutée.
+
+        Exceptions :
+        - ValidationException : si `session_id` est vide/invalide, `self._auth_service` est `None`, `titre`/`description`/`montant_caution` sont invalides, ou le matricule administrateur est introuvable.
+        - AuthenticationException : si la session est invalide, expirée ou inactive.
+        - CategorieAlreadyExistsException : si une catégorie existante porte déjà le même titre (insensible à la casse).
+        - StorageException / JsonFormatException : selon l'implémentation du dépôt lors de la lecture ou de l'ajout.
+        """
+
         if not isinstance(session_id, str) or not session_id.strip():
             raise ValidationException("L'identifiant de session est requis.")
         if self._auth_service is None:
@@ -117,7 +144,21 @@ class CategorieValeurService:
         description: str | None = None,
         montant_caution: int | None = None,
     ) -> dict[str, Any]:
-        """Met à jour les paramètres d'une catégorie de valeur existante."""
+
+        """Signature : def update_categorie(self, id_categorie: Any, titre: str | None = None, description: str | None = None, montant_caution: int | None = None) -> dict[str, Any]
+
+        Résumé : Met à jour les champs non `None` d'une catégorie existante, vérifie l'unicité du titre et actualise `update_at` (F-04).
+
+        PRE : `self._categorie_repo` est initialisé et expose `get_by_id`, `list_all` et `update`.
+
+        POST : Met à jour la catégorie dans `self._categorie_repo` avec `update_at` positionné à `datetime.today()` et retourne sa représentation dictionnaire.
+
+        Exceptions :
+        - ValidationException : si `titre`, `description` ou `montant_caution` (lorsque non `None`) est invalide ou négatif.
+        - CategorieAlreadyExistsException : si une autre catégorie utilise déjà le nouveau titre.
+        - NotFoundException / StorageException : selon l'implémentation du dépôt lors de la lecture ou de la mise à jour.
+        """
+
         categorie = self._categorie_repo.get_by_id(id_categorie)
 
         if titre is not None:
@@ -143,9 +184,29 @@ class CategorieValeurService:
         return self._to_dict(updated)
 
     def list_categories(self) -> list[dict[str, Any]]:
-        """Retourne la liste de toutes les catégories de valeur."""
+        """Signature : def list_categories(self) -> list[dict[str, Any]]
+
+        Résumé : Retourne toutes les catégories de valeur sous forme de liste de dictionnaires.
+
+        PRE : `self._categorie_repo` est initialisé et expose `list_all()`.
+
+        POST : Ne modifie rien ; retourne une liste (éventuellement vide) de dictionnaires.
+
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `list_all()`.
+        """
         return [self._to_dict(c) for c in self._categorie_repo.list_all()]
 
     def get_categorie(self, id_categorie: Any) -> dict[str, Any]:
-        """Récupère une catégorie par son identifiant."""
+        """Signature : def get_categorie(self, id_categorie: Any) -> dict[str, Any]
+
+        Résumé : Récupère et sérialise une catégorie de valeur par son identifiant.
+
+        PRE : `self._categorie_repo` est initialisé et expose `get_by_id(id_categorie)`.
+
+        POST : Ne modifie rien ; retourne le dictionnaire de la catégorie trouvée.
+
+        Exceptions :
+        - NotFoundException / ValidationException : si l'identifiant est introuvable ou invalide selon le dépôt.
+        """
         return self._to_dict(self._categorie_repo.get_by_id(id_categorie))

@@ -13,6 +13,19 @@ class FormuleAbonnementService:
         formule_repo: FormuleAbonnementRepository,
         auth_service: AuthService | None = None,
     ) -> None:
+
+        """Signature : def __init__(self, formule_repo: FormuleAbonnementRepository, auth_service: AuthService | None = None) -> None
+
+        Résumé : Initialise le service de gestion des formules d'abonnement avec son dépôt et le service d'authentification optionnel.
+
+        PRE : Aucune contrainte préalable au-delà du contrôle de non-nullité de `formule_repo`.
+
+        POST : Affecte `self._formule_repo` et `self._auth_service` ; ne modifie pas le dépôt.
+
+        Exceptions :
+        - ValidationException : si `formule_repo` est `None`.
+        """
+
         if formule_repo is None:
             raise ValidationException("Le dépôt des formules d'abonnement est requis.")
         self._formule_repo = formule_repo
@@ -64,7 +77,22 @@ class FormuleAbonnementService:
         prix_abonnement: float,
         nbr_emprunts_possible: int,
     ) -> dict[str, Any]:
-        """Crée et persiste une nouvelle formule d'abonnement avec ID généré."""
+
+        """Signature : def create_formule(self, session_id: str, titre: str, prix_abonnement: float, nbr_emprunts_possible: int) -> dict[str, Any]
+
+        Résumé : Valide les paramètres, vérifie l'unicité du titre, génère un identifiant `FRM` et persiste une nouvelle formule d'abonnement.
+
+        PRE : `self._formule_repo` est initialisé ; `self._auth_service` (si fourni) expose `get_current_user`.
+
+        POST : Ajoute la formule dans `self._formule_repo` avec `matricule_admin` normalisé en majuscules et retourne sa représentation dictionnaire. En cas d'échec, aucune formule n'est ajoutée.
+
+        Exceptions :
+        - ValidationException : si `session_id` est vide/invalide, `self._auth_service` est `None`, `titre`/`prix_abonnement`/`nbr_emprunts_possible` sont invalides, ou le matricule administrateur est introuvable.
+        - AuthenticationException : si la session est invalide, expirée ou inactive.
+        - AbonnementAlreadyExistsException : si une formule existante porte déjà le même titre (insensible à la casse).
+        - StorageException / JsonFormatException : selon l'implémentation du dépôt lors de la lecture ou de l'ajout.
+        """
+
         if not isinstance(session_id, str) or not session_id.strip():
             raise ValidationException("L'identifiant de session est requis.")
         if self._auth_service is None:
@@ -114,7 +142,21 @@ class FormuleAbonnementService:
         prix_abonnement: float | None = None,
         nbr_emprunts_possible: int | None = None,
     ) -> dict[str, Any]:
-        """Met à jour les paramètres d'une formule d'abonnement existante."""
+
+        """Signature : def update_formule(self, id_type_abonnement: Any, titre: str | None = None, prix_abonnement: float | None = None, nbr_emprunts_possible: int | None = None) -> dict[str, Any]
+
+        Résumé : Met à jour les champs non `None` d'une formule d'abonnement existante, vérifie l'unicité du titre et actualise `update_at`.
+
+        PRE : `self._formule_repo` est initialisé et expose `get_by_id`, `list_all` et `update`.
+
+        POST : Met à jour la formule dans `self._formule_repo` avec `update_at` positionné à `datetime.today()` et retourne sa représentation dictionnaire.
+
+        Exceptions :
+        - ValidationException : si `titre`, `prix_abonnement` ou `nbr_emprunts_possible` (lorsque non `None`) est invalide, négatif ou nul.
+        - AbonnementAlreadyExistsException : si une autre formule utilise déjà le nouveau titre.
+        - NotFoundException / StorageException : selon l'implémentation du dépôt lors de la lecture ou de la mise à jour.
+        """
+
         formule = self._formule_repo.get_by_id(id_type_abonnement)
 
         if titre is not None:
@@ -140,9 +182,32 @@ class FormuleAbonnementService:
         return self._to_dict(updated)
 
     def list_formules(self) -> list[dict[str, Any]]:
-        """Retourne la liste de toutes les formules d'abonnement."""
+
+        """Signature : def list_formules(self) -> list[dict[str, Any]]
+
+        Résumé : Retourne toutes les formules d'abonnement sous forme de liste de dictionnaires.
+
+        PRE : `self._formule_repo` est initialisé et expose `list_all()`.
+
+        POST : Ne modifie rien ; retourne une liste (éventuellement vide) de dictionnaires.
+
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `list_all()`.
+        """
+
         return [self._to_dict(f) for f in self._formule_repo.list_all()]
 
     def get_formule(self, id_type_abonnement: Any) -> dict[str, Any]:
-        """Récupère une formule par son identifiant."""
+
+        """Signature : def get_formule(self, id_type_abonnement: Any) -> dict[str, Any]
+
+        Résumé : Récupère et sérialise une formule d'abonnement par son identifiant.
+
+        PRE : `self._formule_repo` est initialisé et expose `get_by_id(id_type_abonnement)`.
+
+        POST : Ne modifie rien ; retourne le dictionnaire de la formule trouvée.
+
+        Exceptions :
+        - NotFoundException / ValidationException : si l'identifiant est introuvable ou invalide selon le dépôt.
+        """
         return self._to_dict(self._formule_repo.get_by_id(id_type_abonnement))

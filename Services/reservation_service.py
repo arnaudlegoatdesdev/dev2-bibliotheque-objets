@@ -52,6 +52,19 @@ class ReservationService:
         types_fete,
         maintenant=datetime.now,
     ):
+
+        """Signature : def __init__(self, *, reservation_repo: ReservationRepository | None = None, emprunt_repo: EmpruntRepository | None = None, emprunt_service: EmpruntService | None = None, objet_repo: ObjetRepository | None = None, membre_repo: MembreRepository | None = None, abonnement_repo: AbonnementRepository | None = None, auth_service: AuthService | None = None, types_fete, maintenant=datetime.now) -> None
+
+        Résumé : Initialise le service de réservation avec ses dépôts, services associés, types de matériel de fête et horloge injectable.
+
+        PRE : `types_fete` est itérable ; `maintenant` est appelable et retourne un `datetime`.
+
+        POST : Affecte les attributs internes et normalise `self._types_fete` en ensemble de chaînes ; ne modifie aucun dépôt.
+
+        Exceptions :
+        - TypeError : si `types_fete` n'est pas itérable.
+        """
+
         self._reservations = reservation_repo
         self._emprunt_repo = emprunt_repo
         self._emprunts = emprunt_service
@@ -151,6 +164,20 @@ class ReservationService:
         return retrait + timedelta(days=7)
 
     def expirer_reservations_echues(self) -> list:
+
+        """Signature : def expirer_reservations_echues(self) -> list
+
+        Résumé : Clôture en `EXPIREE` et persiste les réservations échues à l'instant courant.
+
+        PRE : `self._reservations` est initialisé et expose `lister()` et `enregistrer(reservation)` ; `self._maintenant` est appelable.
+
+        POST : Met à jour et enregistre les réservations échues dans `self._reservations` ; retourne la liste complète des réservations lues.
+
+        Exceptions :
+        - StorageException / AttributeError : si `self._reservations` est `None` ou échoue lors de la lecture/écriture.
+        """
+
+
         maintenant = self._maintenant()
         reservations = list(self._reservations.lister())
 
@@ -162,6 +189,20 @@ class ReservationService:
         return reservations
 
     def lister(self, id_membre=None, *, expirer: bool = True):
+
+        """Signature : def lister(self, id_membre=None, *, expirer: bool = True) -> list
+
+        Résumé : Retourne les réservations, optionnellement après expiration des réservations échues, filtrées par membre si fourni.
+
+        PRE : `self._reservations` est initialisé et expose `lister()`.
+
+        POST : Si `expirer` est vrai, peut muter et persister les réservations échues ; retourne une liste de réservations (filtrée si `id_membre` est non `None`).
+
+        Exceptions :
+        - StorageException / AttributeError : si `self._reservations` est `None` ou échoue lors de l'accès.
+        """
+
+
         reservations = (
             self.expirer_reservations_echues()
             if expirer
@@ -175,6 +216,19 @@ class ReservationService:
         return [r for r in reservations if str(r.id_membre) == cible]
 
     def consulter(self, id_reservation):
+
+        """Signature : def consulter(self, id_reservation) -> Reservations
+
+        Résumé : Recherche une réservation par son identifiant après expiration éventuelle des réservations échues.
+
+        PRE : `self._reservations` est initialisé.
+
+        POST : Peut persister des expirations via `self.lister()` ; retourne la réservation correspondante.
+
+        Exceptions :
+        - ValidationException : si aucune réservation ne correspond à `id_reservation`.
+        """
+
         cible = str(id_reservation)
         for reservation in self.lister():
             if str(reservation.id_reservation) == cible:
@@ -183,6 +237,19 @@ class ReservationService:
         raise ValidationException("Réservation introuvable.")
 
     def verifier_conflits(self, ids_objets, debut: date, fin: date, *, ignorer=None):
+
+        """Signature : def verifier_conflits(self, ids_objets, debut: date, fin: date, *, ignorer=None) -> None
+
+        Résumé : Vérifie qu'aucune réservation confirmée (hors `ignorer`) ne chevauche `[debut, fin]` pour les objets ciblés.
+
+        PRE : `ids_objets` est itérable ; `debut <= fin` ; `self._reservations` est initialisé.
+
+        POST : Peut persister des expirations via `self.lister()` ; n'émet aucun retour si aucun conflit n'est détecté.
+
+        Exceptions :
+        - ValidationException : si un exemplaire est déjà réservé sur la période.
+        """
+
         cibles = {str(identifiant) for identifiant in ids_objets}
         ignorer_str = None if ignorer is None else str(ignorer)
 
@@ -241,6 +308,20 @@ class ReservationService:
         *,
         ignorer=None,
     ):
+
+        """Signature : def verifier_disponibilite(self, id_objet, retrait: date, heure_debut: time, heure_fin: time, *, ignorer=None) -> tuple[Any, date]
+
+        Résumé : Valide l'exemplaire, la date de retrait/permanence, l'absence d'emprunt bloquant et l'absence de conflit de réservation.
+
+        PRE : `self._objets` et `self._reservations` sont initialisés ; `self._maintenant` est appelable.
+
+        POST : Peut persister des expirations de réservations échues ; retourne `(objet.id_objet, date_retour_prevue)`.
+
+        Exceptions :
+        - ValidationException : si l'exemplaire est absent/indisponible/mal en état, les horaires ou la date sont invalides, un emprunt bloque ou une réservation chevauche la période.
+        """
+
+
         maintenant = self._maintenant()
         objet = self._objet(id_objet)
         retour = self._date_retour(objet, retrait, heure_debut, heure_fin, maintenant)
@@ -259,6 +340,22 @@ class ReservationService:
         heure_debut: time,
         heure_fin: time,
     ):
+
+        """Signature : def creer_reservation(self, id_membre, id_objet, id_session: str, retrait: date, heure_debut: time, heure_fin: time) -> Reservations
+
+        Résumé : Authentifie le bénévole, vérifie l'abonnement actif et la disponibilité, génère un identifiant `RES` et enregistre la réservation.
+
+        PRE : `self._auth`, `self._membres`, `self._abonnements`, `self._objets` et `self._reservations` sont initialisés.
+
+        POST : Persiste et retourne la nouvelle `Reservations` confirmée ; en cas d'échec de validation, aucune réservation n'est créée.
+
+        Exceptions :
+        - ValidationException : si le matricule est introuvable, le membre/abonnement est invalide, l'exemplaire est indisponible, les horaires/dates sont invalides ou un conflit existe.
+        - AuthenticationException : si `id_session` est invalide ou expirée.
+        """
+
+
+
         maintenant = self._maintenant()
         matricule = self._matricule(id_session)
         membre = self._verifier_membre(id_membre, maintenant.date())
@@ -308,6 +405,21 @@ class ReservationService:
         heure_fin: time,
         id_objet=None,
     ):
+
+        """Signature : def modifier_reservation(self, id_reservation, id_session: str, *, retrait: date, heure_debut: time, heure_fin: time, id_objet=None) -> Reservations
+
+        Résumé : Modifie la date, la permanence ou l'exemplaire d'une réservation confirmée après vérifications et enregistre la mise à jour.
+
+        PRE : `self._auth`, `self._membres`, `self._abonnements`, `self._objets` et `self._reservations` sont initialisés.
+
+        POST : Persiste et retourne la `Reservations` mise à jour en conservant son identifiant, sa date de création et son bénévole initial.
+
+        Exceptions :
+        - ValidationException : si la réservation est introuvable/déjà clôturée, contient plusieurs objets, le membre n'a pas d'abonnement actif, ou la nouvelle disponibilité échoue.
+        - AuthenticationException : si `id_session` est invalide ou expirée.
+        """
+
+
         self._matricule(id_session)
         ancienne = self._confirmee(id_reservation)
         maintenant = self._maintenant()
@@ -341,6 +453,20 @@ class ReservationService:
         return self._reservations.enregistrer(reservation)
 
     def annuler_reservation(self, id_reservation, id_session: str):
+
+        """Signature : def annuler_reservation(self, id_reservation, id_session: str) -> Reservations
+
+        Résumé : Authentifie le bénévole, clôture une réservation confirmée en `ANNULEE` et l'enregistre.
+
+        PRE : `self._auth` et `self._reservations` sont initialisés.
+
+        POST : Passe le statut de la réservation à `ANNULEE`, met à jour sa date de clôture, l'enregistre et la retourne.
+
+        Exceptions :
+        - ValidationException : si la réservation est introuvable, déjà clôturée ou le matricule est introuvable.
+        - AuthenticationException : si `id_session` est invalide ou expirée.
+                """
+
         self._matricule(id_session)
         reservation = self._confirmee(id_reservation)
         reservation.cloturer(StatutReservation.ANNULEE, self._maintenant())
@@ -348,6 +474,20 @@ class ReservationService:
         return self._reservations.enregistrer(reservation)
 
     def liste_imprimable(self, id_membre=None) -> str:
+
+        """Signature : def liste_imprimable(self, id_membre=None) -> str
+
+        Résumé : Formate en texte tabulaire trié les réservations (filtrées par membre si fourni) pour impression.
+
+        PRE : `self._reservations` est initialisé.
+
+        POST : Peut persister des expirations via `self.lister()` ; retourne une chaîne multi-lignes avec en-tête.
+
+        Exceptions :
+        - StorageException / AttributeError : si `self._reservations` est `None` ou échoue lors de la lecture.
+        """
+
+
         lignes = ["Retrait | Permanence | Retour prévu | Membre | Objet | Statut"]
         reservations = list(self.lister(id_membre))
         reservations.sort(
@@ -377,7 +517,19 @@ class ReservationService:
         id_session: str,
         jour: date | None = None,
     ) -> tuple[Reservations, Emprunt]:
-        """Valide le retrait d'une réservation, crée l'emprunt et clôture la réservation."""
+
+        """Signature : def valider_retrait(self, id_reservation: str, id_membre, ids_objets: list, id_session: str, jour: date | None = None) -> tuple[Reservations, Emprunt]
+
+        Résumé : Valide le retrait d'une réservation, crée l'emprunt aligné sur la durée prévue et clôture la réservation en `TERMINEE`.
+
+        PRE : `self._emprunts` et `self._reservations` sont initialisés.
+
+        POST : Crée l'`Emprunt` (avec `date_prevu_retour` alignée si nécessaire) et clôture la `Reservations` en `TERMINEE` ; en cas d'échec de clôture, tente de supprimer l'emprunt créé si `self._emprunt_repo` expose `supprimer`.
+
+        Exceptions :
+        - ValidationException : si le service d'emprunt est absent, les garde-fous de `preparer_retrait` échouent, la création d'emprunt échoue ou `terminer_retrait` échoue.
+        """
+
         if self._emprunts is None:
             raise ValidationException("Service d'emprunt non configuré.")
 
@@ -419,6 +571,19 @@ class ReservationService:
         return reservation, emprunt
 
     def preparer_retrait(self, id_reservation, id_membre, ids_objets, jour: date) -> date:
+
+        """Signature : def preparer_retrait(self, id_reservation, id_membre, ids_objets, jour: date) -> date
+
+        Résumé : Vérifie la cohérence, la date, la permanence, l'abonnement et la disponibilité des objets avant retrait.
+
+        PRE : `self._reservations`, `self._membres`, `self._abonnements` et `self._objets` sont initialisés.
+
+        POST : Ne modifie pas les dépôts (hors expiration éventuelle via `_confirmee`) ; retourne `reservation.date_prevu_retour`.
+
+        Exceptions :
+        - ValidationException : si la réservation est clôturée/introuvable, membre/objets non concordants, hors date/permanence, abonnement inactif, objet non disponible, emprunt bloquant ou conflit.
+        """
+
         reservation = self._confirmee(id_reservation)
         maintenant = self._maintenant()
 
@@ -456,6 +621,21 @@ class ReservationService:
         return retour
 
     def terminer_retrait(self, id_reservation, id_emprunt):
+
+        """Signature : def terminer_retrait(self, id_reservation, id_emprunt) -> Reservations
+
+        Résumé : Contrôle la concordance de l'emprunt en cours avec la réservation et clôture celle-ci en `TERMINEE`.
+
+        PRE : `self._reservations` est initialisé et le dépôt d'emprunts résolu expose `get_by_id`.
+
+        POST : Passe le statut de la réservation à `TERMINEE`, l'enregistre dans `self._reservations` et la retourne.
+
+        Exceptions :
+        - ValidationException : si le dépôt d'emprunts est absent, la réservation est clôturée/introuvable, l'emprunt est absent/déjà rendu ou ses membres/objets/dates ne correspondent pas.
+        """
+
+
+
         reservation = self._confirmee(id_reservation)
         repo_emprunts = self._repo_emprunts()
         if repo_emprunts is None:

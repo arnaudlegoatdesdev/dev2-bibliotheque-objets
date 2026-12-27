@@ -18,6 +18,13 @@ class TypeObjetService:
         type_objet_repo: TypeObjetRepository,
         auth_service: AuthService | None = None,
     ) -> None:
+        """Signature : def __init__(self, type_objet_repo: TypeObjetRepository, auth_service: AuthService | None = None) -> None
+        Résumé : Initialise le service de gestion des types d'objets avec son dépôt et le service d'authentification optionnel .
+        PRE : Aucune contrainte préalable au-delà du contrôle de non-nullité de `type_objet_repo`.
+        POST : Affecte `self._type_objet_repo` et `self._auth_service` ; ne modifie pas le dépôt.
+        Exceptions :
+        - ValidationException : si `type_objet_repo` est `None`.
+        """
         if type_objet_repo is None:
             raise ValidationException("Le dépôt des types d'objets est requis.")
         self._type_objet_repo = type_objet_repo
@@ -96,7 +103,16 @@ class TypeObjetService:
         description: str,
         piece_manquante_possible: bool,
     ) -> dict[str, Any]:
-        """Crée et persiste un nouveau type d'objet avec ID entier généré."""
+        """Signature : def create_type_objet(self, session_id: str, titre: str, description: str, piece_manquante_possible: bool) -> dict[str, Any]
+        Résumé : Valide les paramètres, vérifie l'unicité du titre, génère un identifiant `TP-OBJ` et persiste un nouveau type d'objet.
+        PRE : `self._type_objet_repo` est initialisé ; `self._auth_service` est fourni et expose `get_current_user`.
+        POST : Ajoute le `Type_Objet` dans `self._type_objet_repo` avec l'identifiant administrateur normalisé en majuscules et retourne sa représentation dictionnaire.
+        Exceptions :
+        - ValidationException : si `session_id` est vide/invalide, `self._auth_service` est `None`, `titre`/`description`/`piece_manquante_possible` sont invalides, ou l'identifiant administrateur est introuvable.
+        - AuthenticationException : si la session est invalide, expirée ou inactive.
+        - TypeObjetAlreadyExistsException : si un type d'objet porte déjà le même titre (insensible à la casse).
+        - StorageException / JsonFormatException : selon l'implémentation du dépôt.
+        """
         if not isinstance(session_id, str) or not session_id.strip():
             raise ValidationException("L'identifiant de session est requis.")
         if self._auth_service is None:
@@ -126,10 +142,8 @@ class TypeObjetService:
                     f"Un type d'objet intitulé '{clean_titre}' existe déjà."
                 )
 
-
         existing_type = [s.id_type_objet for s in existing_items]
         clean_id = str(next_prefixed_id("TP-OBJ", existing_type))
-
 
         type_objet = Type_Objet(
             clean_id,
@@ -148,7 +162,15 @@ class TypeObjetService:
         description: str | None = None,
         piece_manquante_possible: bool | None = None,
     ) -> dict[str, Any]:
-        """Met à jour un type d'objet existant."""
+        """Signature : def update_type_objet(self, id_type_objet: Any, titre: str | None = None, description: str | None = None, piece_manquante_possible: bool | None = None) -> dict[str, Any]
+        Résumé : Met à jour les champs non `None` d'un type d'objet existant, vérifie l'unicité du titre et actualise `update_at` si présent.
+        PRE : `self._type_objet_repo` est initialisé et expose `get_by_id`, `list_all` et `update`.
+        POST : Met à jour le `Type_Objet` dans `self._type_objet_repo` et retourne sa représentation dictionnaire.
+        Exceptions :
+        - ValidationException : si `titre`, `description` ou `piece_manquante_possible` (lorsque non `None`) est invalide.
+        - TypeObjetAlreadyExistsException : si un autre type d'objet utilise déjà le nouveau titre.
+        - NotFoundException / StorageException : selon l'implémentation du dépôt.
+        """
         type_objet = self._type_objet_repo.get_by_id(id_type_objet)
 
         if titre is not None:
@@ -156,8 +178,8 @@ class TypeObjetService:
             current_id = str(type_objet.id_type_objet).strip()
             for existing in self._type_objet_repo.list_all():
                 if (
-                        str(existing.id_type_objet).strip() != current_id
-                        and existing.titre.strip().lower() == clean_titre.lower()
+                    str(existing.id_type_objet).strip() != current_id
+                    and existing.titre.strip().lower() == clean_titre.lower()
                 ):
                     raise TypeObjetAlreadyExistsException(
                         f"Un autre type d'objet utilise déjà le titre '{clean_titre}'."
@@ -180,9 +202,21 @@ class TypeObjetService:
         return self._to_dict(updated)
 
     def list_types_objets(self) -> list[dict[str, Any]]:
-        """Retourne la liste de tous les types d'objets."""
+        """Signature : def list_types_objets(self) -> list[dict[str, Any]]
+        Résumé : Retourne tous les types d'objets sous forme de liste de dictionnaires.
+        PRE : `self._type_objet_repo` est initialisé et expose `list_all()`.
+        POST : Ne modifie rien ; retourne une liste (éventuellement vide) de dictionnaires.
+        Exceptions :
+        - StorageException / JsonFormatException : selon l'implémentation de `list_all()`.
+        """
         return [self._to_dict(item) for item in self._type_objet_repo.list_all()]
 
     def get_type_objet(self, id_type_objet: Any) -> dict[str, Any]:
-        """Récupère un type d'objet par son identifiant."""
+        """Signature : def get_type_objet(self, id_type_objet: Any) -> dict[str, Any]
+        Résumé : Récupère et sérialise un type d'objet par son identifiant.
+        PRE : `self._type_objet_repo` est initialisé et expose `get_by_id(id_type_objet)`.
+        POST : Ne modifie rien ; retourne le dictionnaire du type d'objet trouvé.
+        Exceptions :
+        - NotFoundException / ValidationException : si l'identifiant est introuvable ou invalide selon le dépôt.
+        """
         return self._to_dict(self._type_objet_repo.get_by_id(id_type_objet))
