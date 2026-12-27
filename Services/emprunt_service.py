@@ -5,6 +5,7 @@ from typing import Any
 
 from Enums.EtatObjet import EtatObjet
 from Enums.StatutAbonnement import StatutAbonnement
+from Enums.StatutEmprunt import StatutEmprunt
 from Enums.StatutObjet import StatutObjet
 from Exceptions.application_exceptions import ValidationException
 from Models.Emprunt import Emprunt
@@ -55,7 +56,7 @@ class EmpruntService:
             raise ValidationException("Les durées doivent être supérieures à 0.")
 
         self._auth_service = auth_service
-        self._emprunt_repo = emprunt_repo
+        self._emprunt_repo = emprunt_repo if emprunt_repo is not None else EmpruntRepository()
         self._abonnement_service = abonnement_service
         self._formule_service = formule_service
         self._objet_service = objet_service
@@ -92,6 +93,36 @@ class EmpruntService:
 
         return False
 
+    def marquer_emprunts_en_retard(self) -> list[Emprunt]:
+
+        """Signature : def marquer_emprunts_en_retard(self) -> list[Emprunt]
+
+        Résumé : Passe en `EN_RETARD` et persiste les emprunts en cours dont la date de retour est dépassée à l'instant courant.
+
+        PRE : `self._emprunt_repo` est initialisé et expose `lister()` et `enregistrer(emprunt)`.
+
+        POST : Met à jour et enregistre les emprunts en retard dans `self._emprunt_repo` ; retourne la liste complète des emprunts lus.
+
+        Exceptions :
+        - StorageException / AttributeError : si `self._emprunt_repo` est `None` ou échoue lors de la lecture/écriture.
+        """
+        date_ref = date.today()
+        emprunts = self._emprunt_repo.lister()
+
+        for emprunt in emprunts:
+            if emprunt.status_emprunt in (StatutEmprunt.EN_RETARD, StatutEmprunt.RETOURNE):
+                continue
+            try:
+                en_retard = emprunt.est_en_retard(date_ref)
+            except TypeError:
+                en_retard = emprunt.est_en_retard()
+
+            if en_retard:
+                emprunt.status_emprunt = StatutEmprunt.EN_RETARD
+                self._emprunt_repo.enregistrer(emprunt)
+
+        return emprunts
+
     def liste_emprunts(self) -> list[Emprunt]:
         """Signature : def liste_emprunts(self) -> list[Emprunt]
 
@@ -105,6 +136,7 @@ class EmpruntService:
         - AttributeError : si `self._emprunt_repo` est `None`.
         - StorageException / JsonFormatException : selon l'implémentation du dépôt.
         """
+
         return self._emprunt_repo.lister()
 
     @staticmethod

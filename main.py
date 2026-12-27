@@ -126,8 +126,10 @@ def build_textual_app(
         emprunt_repo=emprunt_repository,
         abonnement_service=abonnement_service,
         formule_service=formule_service,
+        objet_service=objet_service,
         objet_repo=objet_repository,
         reservation_repo=reservation_repository,
+        categorie_repo=categorie_valeur_repository,
     )
     reservation_service = ReservationService(
         reservation_repo=reservation_repository,

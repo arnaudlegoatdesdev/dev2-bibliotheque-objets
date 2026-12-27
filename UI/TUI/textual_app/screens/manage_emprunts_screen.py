@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from textual.app import ComposeResult
@@ -604,6 +604,31 @@ class _ProlongerEmpruntModal(ModalScreen[str | None]):
                 feedback.update(f"Erreur : {exc}")
 
 
+def _load_objet_map(app: Any) -> dict[str, str]:
+    labels: dict[str, str] = {}
+    service = getattr(app, "objet_service", None)
+    if service is None:
+        return labels
+
+    raw_objets: list[Any] = []
+    for method_name in ("list_objets", "liste_objets", "lister", "list_all"):
+        fn = getattr(service, method_name, None)
+        if callable(fn):
+            try:
+                raw_objets = list(fn() or [])
+                break
+            except Exception:
+                continue
+
+    for raw in raw_objets:
+        obj = raw.get("_obj", raw) if isinstance(raw, dict) and "_obj" in raw else raw
+        obj_id = _read_field(obj, "id_objet", "id").strip().upper()
+        nom = _read_field(obj, "nom", "titre", "libelle").strip()
+        if obj_id and nom:
+            labels[obj_id] = nom
+    return labels
+
+
 class ManageEmpruntsScreen(Screen[None]):
     """Écran de gestion des emprunts."""
 
@@ -616,6 +641,7 @@ class ManageEmpruntsScreen(Screen[None]):
         self._selected: dict[str, Any] | None = None
         self._membre_labels: dict[str, str] = {}
         self._benevole_labels: dict[str, str] = {}
+        self._objet_labels: dict[str, str] = {}
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -662,6 +688,7 @@ class ManageEmpruntsScreen(Screen[None]):
     def on_mount(self) -> None:
         self.query_one("#manage-table", DataTable).add_columns(
             "ID",
+            "Statut",
             "Membre",
             "Objets",
             "Début",
@@ -689,25 +716,39 @@ class ManageEmpruntsScreen(Screen[None]):
             return "—"
         return self._benevole_labels.get(mat.strip().lower(), mat)
 
+    def _objets_label(self, item: dict[str, Any]) -> str:
+        ids = _read_ids_objets(item)
+        if not ids:
+            return "—"
+        formatted: list[str] = []
+        for oid in ids:
+            clean_id = str(oid).strip()
+            nom = self._objet_labels.get(clean_id.upper())
+            formatted.append(f"{clean_id} — {nom}" if nom else clean_id)
+        return ", ".join(formatted)
+
     def _statut_emprunt(self, item: dict[str, Any]) -> str:
         target = item.get("_obj", item) if isinstance(item, dict) and "_obj" in item else item
-        date_retour = _read_field(target, "date_retour")
-        if date_retour:
+        raw = _read_field(target, "statut", "status_emprunt")
+        raw_val = str(getattr(raw, "value", raw) or "").strip().lower()
+
+        if raw_val in {"retourné", "retourne", "rendu"}:
             return "RENDU"
-        if hasattr(target, "est_en_retard"):
-            try:
-                if target.est_en_retard(date.today()):
-                    return "RETARD"
-            except Exception:
-                pass
-        prevu = _read_field(target, "date_prevu_retour")
-        if prevu and prevu < date.today().isoformat():
+        if raw_val in {"en_retard", "en retard", "retard"}:
             return "RETARD"
         return "EN_COURS"
+
+    def _statut_label(self, code: str) -> str:
+        return {
+            "EN_COURS": "En cours",
+            "RETARD": "En retard",
+            "RENDU": "Retourné",
+        }.get(code, code)
 
     def _refresh_data(self, status_message: str | None = None) -> None:
         self._membre_labels, _ = _load_membre_maps(self.app)
         self._benevole_labels = _load_benevole_map(self.app)
+        self._objet_labels = _load_objet_map(self.app)
         service = getattr(self.app, "emprunt_service", None)
         try:
             if service is None:
@@ -739,7 +780,7 @@ class ManageEmpruntsScreen(Screen[None]):
                 if query in _read_field(x, "id_emprunt", "id").lower()
                 or query in self._membre_label(x).lower()
                 or query in self._benevole_label(x).lower()
-                or query in ", ".join(_read_ids_objets(x)).lower()
+                or query in self._objets_label(x).lower()
             ]
 
         self._filtered = result
@@ -748,10 +789,12 @@ class ManageEmpruntsScreen(Screen[None]):
         for item in self._filtered:
             caution_restituer_txt = _format_caution_restituer(item)
             prolonge = _read_bool(item, "a_ete_prolonge")
+            statut_code = self._statut_emprunt(item)
             table.add_row(
                 _read_field(item, "id_emprunt", "id"),
+                self._statut_label(statut_code),
                 self._membre_label(item),
-                ", ".join(_read_ids_objets(item)) or "—",
+                self._objets_label(item),
                 _read_field(item, "date_debut") or "—",
                 _read_field(item, "date_prevu_retour") or "—",
                 _read_field(item, "date_retour") or "—",
@@ -773,12 +816,13 @@ class ManageEmpruntsScreen(Screen[None]):
             detail.update("Sélectionnez un emprunt pour afficher ses détails.")
             return
         caution_restituer_txt = _format_caution_restituer(item)
+        statut_txt = self._statut_label(self._statut_emprunt(item))
         detail.update(
             f"ID : {_read_field(item, 'id_emprunt', 'id') or '—'} | "
-            f"Statut : {self._statut_emprunt(item)} | "
+            f"Statut : {statut_txt} | "
             f"Membre : {self._membre_label(item)} | "
             f"Bénévole : {self._benevole_label(item)}\n"
-            f"Objets : {', '.join(_read_ids_objets(item)) or '—'} | "
+            f"Objets : {self._objets_label(item)} | "
             f"Caution restituée : {caution_restituer_txt} | "
             f"Début : {_read_field(item, 'date_debut') or '—'} | "
             f"Prévu : {_read_field(item, 'date_prevu_retour') or '—'} | "

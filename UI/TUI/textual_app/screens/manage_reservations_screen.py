@@ -333,6 +333,35 @@ class _ReservationFormModal(ModalScreen[str | None]):
                 feedback.update(f"Erreur : {exc}")
 
 
+def _load_objet_map(app: Any) -> dict[str, str]:
+    labels: dict[str, str] = {}
+    for attr in ("objet_service", "objets_service", "objet_repo"):
+        service = getattr(app, attr, None)
+        if service is None:
+            continue
+
+        raw_objets: list[Any] = []
+        for method_name in ("list_objets", "liste_objets", "lister", "list_all", "get_all"):
+            fn = getattr(service, method_name, None)
+            if callable(fn):
+                try:
+                    raw_objets = list(fn() or [])
+                    if raw_objets:
+                        break
+                except Exception:
+                    continue
+
+        for raw in raw_objets:
+            obj = raw.get("_obj", raw) if isinstance(raw, dict) and "_obj" in raw else raw
+            obj_id = _read_field(obj, "id_objet", "id").strip().upper()
+            nom = _read_field(obj, "nom", "titre", "libelle", "designation").strip()
+            if obj_id and nom:
+                labels.setdefault(obj_id, nom)
+        if labels:
+            break
+    return labels
+
+
 class ManageReservationsScreen(Screen[None]):
     """Écran de gestion des réservations."""
 
@@ -345,6 +374,7 @@ class ManageReservationsScreen(Screen[None]):
         self._selected: dict[str, Any] | None = None
         self._membre_labels: dict[str, str] = {}
         self._benevole_labels: dict[str, str] = {}
+        self._objet_labels: dict[str, str] = {}
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -423,9 +453,21 @@ class ManageReservationsScreen(Screen[None]):
             return "—"
         return self._benevole_labels.get(mat.strip().lower(), mat)
 
+    def _objets_label(self, item: dict[str, Any]) -> str:
+        ids = _read_ids_objets(item)
+        if not ids:
+            return "—"
+        formatted: list[str] = []
+        for oid in ids:
+            clean_id = str(oid).strip()
+            nom = self._objet_labels.get(clean_id.upper())
+            formatted.append(f"{clean_id} — {nom}" if nom else clean_id)
+        return ", ".join(formatted)
+
     def _refresh_data(self, status_message: str | None = None) -> None:
         self._membre_labels, _ = _load_membre_maps(self.app)
         self._benevole_labels = _load_benevole_map(self.app)
+        self._objet_labels = _load_objet_map(self.app)
         service = getattr(self.app, "reservation_service", None)
         try:
             if service is None:
@@ -455,7 +497,7 @@ class ManageReservationsScreen(Screen[None]):
                 if query in _read_field(x, "id_reservation", "id").lower()
                 or query in self._membre_label(x).lower()
                 or query in self._benevole_label(x).lower()
-                or query in ", ".join(_read_ids_objets(x)).lower()
+                or query in self._objets_label(x).lower()
             ]
 
         self._filtered = result
@@ -468,7 +510,7 @@ class ManageReservationsScreen(Screen[None]):
             table.add_row(
                 _read_field(item, "id_reservation", "id"),
                 self._membre_label(item),
-                ", ".join(_read_ids_objets(item)) or "—",
+                self._objets_label(item),
                 _read_field(item, "date_prevu_emprunt") or "—",
                 perm,
                 _read_field(item, "date_prevu_retour") or "—",
@@ -492,7 +534,7 @@ class ManageReservationsScreen(Screen[None]):
             f"Statut : {_read_field(item, 'statut', 'status') or '—'} | "
             f"Membre : {self._membre_label(item)} | "
             f"Bénévole : {self._benevole_label(item)}\n"
-            f"Objets : {', '.join(_read_ids_objets(item)) or '—'} | "
+            f"Objets : {self._objets_label(item)} | "
             f"Retrait : {_read_field(item, 'date_prevu_emprunt') or '—'} | "
             f"Retour prévu : {_read_field(item, 'date_prevu_retour') or '—'}"
         )

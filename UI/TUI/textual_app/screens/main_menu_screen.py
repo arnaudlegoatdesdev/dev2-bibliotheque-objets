@@ -19,6 +19,7 @@ from UI.TUI.textual_app.screens.manage_formules_screen import ManageFormulesScre
 from UI.TUI.textual_app.screens.manage_membres_screen import ManageMembresScreen
 from UI.TUI.textual_app.screens.manage_reservations_screen import ManageReservationsScreen
 from UI.TUI.textual_app.screens.manage_users_screen import ManageUsersScreen
+from UI.TUI.textual_app.screens.statistiques_screen import StatistiquesScreen
 
 
 @dataclass(frozen=True)
@@ -136,6 +137,23 @@ MODULES: tuple[MenuModule, ...] = (
         admin_only=True,
         variant="warning",
     ),
+    MenuModule(
+        id="btn-manage-statistiques",
+        title="Statistiques",
+        shortcut="g",
+        description="Indicateurs consolidés, retards, cautions et top objets",
+        category="Administration",
+        service_attrs=(
+            "statistiques_service",
+            "emprunt_service",
+            "reservation_service",
+            "objet_service",
+            "membre_service",
+        ),
+        screen_factory=StatistiquesScreen,
+        admin_only=True,
+        variant="default",
+        ),
 )
 
 

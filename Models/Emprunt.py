@@ -109,18 +109,19 @@ class Emprunt:
         pass
 
     def est_en_retard(self, date_du_jour: date | None = None) -> bool:
-
-        """
-        PRE : L'emprunt a une date de retour prévue. Si aucune date n'est
-        fournie, la méthode utilise la date d'aujourd'hui.
-        POST : Renvoie True si l'objet est encore sorti et que l'échéance
-        est dépassée. Renvoie False sinon.
-        """
-
         if date_du_jour is None:
-            date_du_jour = date.today()
+            ref = date.today()
+        elif isinstance(date_du_jour, datetime):
+            ref = date_du_jour.date()
+        else:
+            ref = date_du_jour
 
-        return self.date_retour is None and date_du_jour > self.date_prevu_retour
+        prevu = (
+            self.date_prevu_retour.date()
+            if isinstance(self.date_prevu_retour, datetime)
+            else self.date_prevu_retour
+        )
+        return self.date_retour is None and ref > prevu
 
     def enregistrer_retour(self, date_du_retour: date) -> None:
 
