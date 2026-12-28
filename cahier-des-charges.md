@@ -1,8 +1,8 @@
 ## Utilisation de l’IA
 
-L’IA a été partiellement utilisée comme aide à la rédaction, notamment pour la reformulation, la correction et la mise au format Markdown.
+L’IA a été partiellement utilisée comme aide à la rédaction, notamment pour la reformulation, la correction (donc nottament la cohérence par rapport aux consignes) et la mise au format Markdown.
 
-Modèles utilisés : GPT 6, GPT 6.1 et Gemini.
+Modèles utilisés : GPT 6, GPT 6.1, Gemini hydrogen et plus récemment GPT 6.3.
 
 ## Conversation avec le client
 
@@ -23,9 +23,11 @@ La validation du cahier des charges par la cliente reste à confirmer.
 ### Historique des versions
 | Version | Date | Modification |
 |:--------|:-----|:-------------|
-| v0.1 | 18/10/2026 | Version initiale publiée sur le Wiki. |
-| v0.2 | 29/10/2026 | Restauration de la section 2.5 et réduction du MVP aux versions limitées de F-03 et F-08. Périmètre reporté dans le Wiki le 04/11/2026. |
-| v0.3 | 28/11/2026 | Ajout de la déclaration d’usage de l’IA et du lien vers la conversation client. Précisions sur la réservation du matériel de fête après la démonstration du 26/11/2026. [Compte rendu](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Compte-rendu-de-la-d%C3%A9monstration). |
+| [v0.1](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges/731af556906ae6f4731332398fbece118d9f7518) | 18/10/2026 | Version initiale publiée sur le Wiki. |
+| [v0.2](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges/0231829b88d1786e891d9b6840880a145f1b893f) | 29/10/2026 | Restauration de la section 2.5 et réduction du MVP aux versions limitées de F-03 et F-08. Périmètre reporté dans le Wiki le 04/11/2026. |
+| [v0.3](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges/61055554b4dab89155d6447d0a571041d7eaff44) | 28/11/2026 | Ajout de la déclaration d’usage de l’IA et du lien vers la conversation client. Précisions sur la réservation du matériel de fête après la démonstration du 26/11/2026. [Compte rendu](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Compte-rendu-de-la-d%C3%A9monstration). |
+| v0.4 | 28/12/2026 | Précisions sur la consultation du catalogue par les membres et le suivi des entretiens. Simplification des exigences non fonctionnelles, ajout de critères d’acceptation et mise à jour des échanges client, de la déclaration d’usage de l’IA, des échéances et des questions ouvertes. |
+
 ## Convention d'identification
 | Element                    | Format  | Exemple |
 |:---------------------------|:--------|:--------|
@@ -139,6 +141,7 @@ La validation du cahier des charges par la cliente reste à confirmer.
 
 - **D-03** Objet : identifiant unique par exemplaire physique, nom, catégorie (D-04), photo, état, disponibilité, catégorie de valeur et liste des pièces attendues pour les kits. Les modifications des fiches sont tracées avec leur auteur, leur date et les informations modifiées.
   - Compléments prévus dans F-03 : description, marque et modèle, à valider avec la cliente.
+  - Pour chaque entretien, la fiche de l’exemplaire conserve la date, le bénévole, l’intervention effectuée et l’état constaté après l’intervention.
   - Volume : environ 350 objets.
   - Origine : reprise du catalogue Airtable au démarrage (F-10), puis saisie par les bénévoles.
   - Conservation : la durée de conservation des fiches après le retrait d’un objet reste à définir.
@@ -213,7 +216,7 @@ Pour le système de gestion d'une bibliothèque d'objets, les exigences fonction
 |----------|----------------------------------------------------------------|-------------------------|---------------| 
 | **F-01** | Gérer les membres                                              | Bénévole                | Indispensable | 
 | **F-02** | Gérer les comptes utilisateurs                                 | Administrateur          | Indispensable | 
-| **F-03** | Gérer le catalogue des objets                                  | Bénévole, Système       | Indispensable | 
+| **F-03** | Consulter et gérer le catalogue, suivre les entretiens | Bénévole, Membre (consultation), Système | Indispensable |
 | **F-04** | Gérer les types d'objets                                       | Bénévole                | Indispensable | 
 | **F-05** | Gérer les formules d'abonnement                                | Bénévole                | Indispensable | 
 | **F-06** | Gérer les abonnements des membres                              | Bénévole                | Indispensable | 
@@ -317,6 +320,10 @@ Le bénévole peut enregistrer et gérer les objets physiques mis à disposition
 * **EF-03.10** : Le système permet de rechercher, trier et filtrer les objets selon des critères tels que le nom, le type, l'état physique ou la disponibilité.
 * **EF-03.11** : Le système met à jour la disponibilité d'un exemplaire en fonction des opérations de réservation, d'emprunt, de retour et de retrait du catalogue.
 * **EF-03.12** : Le bénévole peut associer à chaque objet une catégorie de valeur parmi les catégories A, B, C et D.
+* **EF-03.14** : Pendant les permanences, le membre peut consulter le catalogue, l’état et la disponibilité des exemplaires. Les modifications restent réservées aux bénévoles.
+  * *Critère d'acceptation* : Deux perceuses du même modèle sont au catalogue. Le membre voit que l’une est disponible et que l’autre est empruntée. Il ne peut modifier aucune des deux fiches.
+* **EF-03.15** : Le bénévole peut enregistrer un entretien sur la fiche d’un exemplaire et consulter les interventions précédentes. L’objet endommagé ou incomplet reste indisponible jusqu’à sa vérification (RM-08).
+  * *Critère d'acceptation* : Une perceuse est rendue avec un câble abîmé. Tant qu’elle est endommagée, tout nouvel emprunt est refusé. Après réparation, le bénévole enregistre le remplacement du câble, la date, son nom et le nouvel état. La perceuse peut de nouveau être prêtée si elle est en bon état et libre. L’intervention apparaît uniquement sur la fiche de cette perceuse.
 * **EF-03.13** : Le bénévole peut consulter la catégorie de valeur et en déduire le montant de la caution associé à chaque objet.
 
 > **Données impliquées** : D-03 (données des objets), D-04 (données des types d'objets), D-07 (données des réservations), D-08 (données des emprunts).
@@ -380,7 +387,7 @@ Les membres peuvent réserver les objets proposés par la bibliothèque, sous r�
 * **EF-07.2** : Le système associe chaque réservation à un membre, à un exemplaire et à une date de réservation.
 * **EF-07.3** : Le système vérifie que le membre remplit les conditions requises pour réserver un objet.
 * **EF-07.4** : Le système refuse une réservation si l'exemplaire ne peut pas être réservé, notamment s'il est retiré du catalogue ou indisponible selon les règles de gestion.
-  * *Critère d'acceptation* : Un exemplaire déjà emprunté ne peut pas être réservé si la bibliothèque n'autorise pas les réservations sur les objets empruntés.
+  * *Critère d'acceptation* : Une perceuse empruntée aujourd’hui doit être rendue avant la prochaine permanence. Si elle est libre pour la période demandée, la réservation est acceptée. Si l’exemplaire a été retiré du catalogue, elle est refusée.
 * **EF-07.5** : Le système empêche la création de réservations incompatibles pour un même exemplaire, conformément aux règles de disponibilité. Pour le matériel de fête, il refuse la réservation si une autre réservation ou un emprunt occupe déjà le même exemplaire pendant tout ou partie de la période du samedi au mercredi suivant.
 * **EF-07.6** : Le bénévole peut consulter les informations relatives à ses réservations.
 * **EF-07.7** : Le bénévole peut consulter et imprimer la liste des réservations de l'ensemble des membres.
@@ -527,80 +534,50 @@ Les exigences ci-dessous sont des propositions déduites du contexte du projet. 
 | **ENF-02** | Confidentialité et protection des données                      | Indispensable     |
 | **ENF-03** | Performance                                                    | Souhaitable       |
 | **ENF-04** | Fiabilité et intégrité des données                             | Indispensable     |
-| **ENF-05** | Disponibilité du système                                       | Souhaitable       |
 | **ENF-06** | Sauvegarde et récupération des données                         | Indispensable     |
 | **ENF-07** | Ergonomie et facilité d’utilisation                            | Indispensable     |
-| **ENF-08** | Compatibilité avec les environnements retenus                  | À confirmer       |
-| **ENF-09** | Maintenabilité et évolutivité                                  | Souhaitable       |
 | **ENF-10** | Traçabilité des opérations                                     | Indispensable     |
-| **ENF-11** | Expérience utilisateur et accessibilité de l'interface (UI/UX) | Souhaitable       |
+
+Les exigences conservées gardent leur numéro d’origine pour faciliter la comparaison avec la v0.3.
 
 #### ENF-01 — Sécurité et contrôle d’accès
 
-Le système doit protéger les données et empêcher les utilisateurs non autorisés d’accéder aux fonctionnalités ou aux informations qui ne leur sont pas destinées.
-
-- **ENF-01.1** : Le système doit exiger une authentification pour accéder aux fonctionnalités protégées.
-- **ENF-01.2** : Les mots de passe doivent être stockés sous une forme sécurisée, à l’aide d’un mécanisme de hachage adapté.
-- **ENF-01.3** : Le système doit appliquer les autorisations correspondant au rôle de chaque utilisateur.
-- **ENF-01.4** : Les sessions doivent expirer après une période d’inactivité définie, si cela est pertinent pour l’application.
+- **ENF-01.1** : Seul un utilisateur connecté peut ouvrir les écrans de gestion. La création de comptes est réservée à l’administrateur.
+  - *Critère d’acceptation* : Un bénévole connecté tente de créer un compte. L’opération est refusée et aucun compte n’est ajouté.
+- **ENF-01.2** : Les mots de passe sont stockés sous forme de hachage.
+  - *Critère d’acceptation* : Après création d’un compte de test, son mot de passe n’apparaît en clair ni dans les données enregistrées ni dans les journaux.
 
 #### ENF-02 — Confidentialité et protection des données
 
-- **ENF-02.1** : Le système doit limiter l’accès aux données personnelles aux utilisateurs qui en ont besoin dans le cadre de leurs fonctions.
-- **ENF-02.2** : Les données personnelles ne doivent pas être divulguées à des personnes non autorisées.
-- **ENF-02.3** : Les données doivent être conservées et supprimées conformément aux règles de conservation applicables.
+- **ENF-02.1** : La consultation du catalogue par un membre ne donne pas accès aux données personnelles des autres membres.
+  - *Critère d’acceptation* : Pour une perceuse déjà empruntée, le membre voit qu’elle est empruntée, sans voir le nom ni les coordonnées de l’emprunteur.
 
 #### ENF-03 — Performance
 
-- **ENF-03.1** : Le système doit afficher les résultats d’une recherche dans le catalogue en moins de 2 secondes dans des conditions normales d’utilisation.
-- **ENF-03.2** : Les opérations courantes — consultation d’un membre, enregistrement d’un emprunt ou d’un retour — doivent être exécutées en moins de 3 secondes dans des conditions normales d’utilisation.
+Sur l’ordinateur du local, avec un catalogue de 350 objets et 120 membres, un bénévole effectue les opérations suivantes.
+
+- **ENF-03.1** : Entre la validation d’une recherche par nom et l’affichage des résultats, il s’écoule moins de 2 secondes.
+- **ENF-03.2** : Entre la validation d’un emprunt ou d’un retour et l affichage de la confirmation, il s’écoule moins de 3 secondes. Le même délai s’applique a l’ouverture d’une fiche membre.
 
 #### ENF-04 — Fiabilité et intégrité des données
 
-- **ENF-04.1** : Le système doit garantir l’unicité des identifiants des membres, des comptes utilisateurs et des exemplaires physiques.
-- **ENF-04.2** : Une opération interrompue ne doit pas laisser les données dans un état incohérent.
-- **ENF-04.3** : Le système doit empêcher qu’un même exemplaire soit attribué à plusieurs emprunts simultanés incompatibles.
-- **ENF-04.4** : Les montants des cautions encaissées, restituées ou retenues doivent être enregistrés de manière cohérente et traçable.
-
-#### ENF-05 — Disponibilité du système
-
-- **ENF-05.1** : Le système doit être accessible pendant les heures d’ouverture de la bibliothèque, sous réserve des opérations de maintenance annoncées.
-- **ENF-05.2** : Les interruptions planifiées doivent être limitées et, si possible, communiquées à l’avance.
+- **ENF-04.1** : Deux exemplaires du même modèle gardent chacun leur identifiant, leur état et leur disponibilité après fermeture et réouverture de l’application.
+  - *Critère d’acceptation* : Deux perceuses identiques sont libres. Un bénévole prête la première puis relance l’application. Il retrouve les deux identifiants d’origine. Un seul prêt est en cours, la première perceuse est indisponible et la seconde reste libre.
 
 #### ENF-06 — Sauvegarde et récupération des données
 
-- **ENF-06.1** : Le système doit disposer d’un mécanisme de sauvegarde des données.
-- **ENF-06.2** : Les sauvegardes doivent permettre de restaurer les informations en cas de panne ou de perte de données.
-- **ENF-06.3** : La procédure de restauration doit être testée périodiquement.
+- **ENF-06.2** : La restauration doit rétablir les données telles qu’elles étaient au moment de la sauvegarde.
+  - *Critère d’acceptation* : Sur des données de test, l’administrateur fait une sauvegarde pendant qu’une perceuse est empruntée. Le bénévole enregistre son retour. Après restauration de la sauvegarde, on retrouve le même emprunt en cours, le même membre, la même échéance et la perceuse indisponible.
 
 #### ENF-07 — Ergonomie et facilité d’utilisation
 
-- **ENF-07.1** : L’interface doit être compréhensible par des bénévoles ne possédant pas nécessairement de compétences informatiques avancées.
-- **ENF-07.2** : Les champs obligatoires, les erreurs de saisie et les confirmations d’opération doivent être clairement signalés.
-- **ENF-07.3** : Les actions courantes, telles que rechercher un objet, enregistrer un emprunt ou confirmer un retour, doivent être accessibles avec un nombre raisonnable d’étapes.
-
-#### ENF-08 — Compatibilité
-
-- **ENF-08.1** : Le système etant un logiciel, il doit fonctionner sur les versions récentes des principaux systèmes d’exploitations retenus pour le projet.
-- **ENF-08.2** : L’interface doit rester utilisable sur les formats d’écran retenus, notamment les ordinateurs utilisés à la bibliothèque.
-
-#### ENF-09 — Maintenabilité et évolutivité
-
-- **ENF-09.1** : Le code source doit être organisé de manière modulaire afin de faciliter les corrections et les évolutions.
-- **ENF-09.2** : Les règles métier importantes, notamment celles relatives aux abonnements, aux emprunts et aux cautions, doivent être documentées.
-- **ENF-09.3** : L’ajout de nouveaux types d’objets ou de nouvelles formules d’abonnement ne doit pas nécessiter une modification majeure de l’application.
+- **ENF-07.2** : Lorsqu’un champ obligatoire manque, le message indique au bénévole quel champ compléter. Les autres informations saisies sont conservées.
+  - *Critère d’acceptation* : Le bénévole valide un emprunt après avoir choisi l’objet mais sans sélectionner le membre. L’application demande de sélectionner un membre, garde l’objet choisi et n’enregistre aucun prêt.
 
 #### ENF-10 — Traçabilité des opérations
 
-- **ENF-10.1** : Le système doit permettre de retrouver l’historique des opérations importantes, notamment les emprunts, les retours et les modifications de l’état des objets.
-- **ENF-10.2** : Les traces techniques ne doivent pas exposer inutilement les mots de passe ou d’autres données sensibles.
-
-#### ENF-11 — Expérience utilisateur et accessibilité de l'interface (UI/UX)
-
-L'interface utilisateur doit offrir une navigation intuitive, fluide et accessible, minimisant la charge cognitive des utilisateurs lors de la manipulation quotidienne du système.
-
-- **ENF-11.1** : L'interface doit proposer un design ergonomique respectant les principes d'accessibilité de base (notamment des contrastes de couleurs suffisants et une taille de police lisible) pour faciliter la lecture sur les écrans de la bibliothèque.
-- **ENF-11.2** : Le système doit fournir un retour visuel immédiat et explicite à l'utilisateur suite à chaque action validée (confirmation de succès, message d'alerte en cas d'erreur de saisie ou blocage).
+- **ENF-10.1** : Pour chaque changement d’état d’un exemplaire, le bénévole doit pouvoir retrouver la date, l’auteur, l’ancien état et le nouvel état.
+  - *Critère d’acceptation* : Une perceuse passe de « bon » à « endommagé », puis de « endommagé » à « bon » après réparation. Les deux changements restent consultables, avec leur date et leur auteur, sur la fiche de la perceuse concernée.
 
 ## 4. Contraintes
 - Les données sont traitées conformément au RGPD.
@@ -613,22 +590,26 @@ Le projet est réalisé dans un cadre scolaire , sans coût pour la bibliothèqu
 ## 6. Livrables et planning
 
 ### 6.1. Livrables
-- **L-01** L'Application installée et mise en ligne
+- **L-01** L’application installée sur l’ordinateur du local
 - **L-02** Une guide d'utilisation pour la responsable et les bénévoles
-- **L-03** La reprise de la listes des membres et des objets depuis le fichier excel
+- **L-03** La reprise des données existantes depuis Airtable et le tableur
 - **L-04** Le code source et la documentation technique
 - **L-05** Le guide d'installation et de configuration de l'application
 
 ### 6.2. Échéances
 | SEMAINE OU DATE | ECHEANCE |
 |:----------------|:---------|
-| À confirmer | Validation du cahiers de charge |
-| À confirmer | conception |
-| À confirmer | livraison du MVP (F-03 et F-08 en version limitée) |
-| À confirmer | reprises des membres et objets (L-03) |
+| 19/10/2026 à 8h30 | Remise du cahier des charges sur le Wiki |
+| 03/11/2026 à 8h30 | Remise de la modélisation sur le Wiki |
+| Semaine 7 | Démonstration prévue du MVP dans le terminal (F-03 et F-08 en version limitée) |
+| 13/11/2026 à 18h | Remise des spécifications PRE/POST |
 | 26/11/2026 | Démonstration de la première itération au représentant du client |
-| À confirmer | second increment : F-09 - F-12 |
-| À confirmer | version finale , guide d'utilisation recette finale |
+| 04/12/2026 à 18h | Remise des tests unitaires |
+| Semaine 12 | Deuxième démonstration prévue au client |
+| Semaine 13 | Bilan du projet avant la défense |
+| 04/01/2027 à 8h30 | Gel du dépôt GitHub et du Wiki pour l'évaluation finale |
+
+Le détail des tâches et leur avancement figurent dans le [planning du projet](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Planning). La date de reprise des données de La Remise (L-03) reste à convenir avec la cliente.
 
 ### 6.3. Retours vers le client
 - Demo à la responsable et aux benevoles à chaque livraison et point technique
@@ -637,12 +618,18 @@ Le projet est réalisé dans un cadre scolaire , sans coût pour la bibliothèqu
 ## 7. Validation du projet
 
 - **Qui :** Les 06 Bénévoles et la resposable de la bibliothèque accompagnés d'un ou plusieurs membres du groupe  
-- **Quand :** Les dates de validation du cahier des charges et de la version finale ainsi que celle de la livraison du MVP restent à confirmer.   
 - **Sur quelle base :** la verification des critères d'exigences fonctionnelles section 3.1 , non fonctionnelles 3.2, des contraintes section 4  
 - **Suivi des anomalies :** Les anomalies sont rélévés et prise en compte, avec l'identifiant de la section concernées et sa gravité (mineure,majeure,bloquante)   
 - **Reception :** la responsable de la bibliothèque prononce la reception de la version finale à une date à confirmer s'il ne reste aucune anomalie bloquante ou majeure. Pour les anomalies mineures elles sont listées comme reservéés.
 
 ## 8. Questions ouvertes
 
+- **Q-01** Le catalogue doit-il aussi être accessible en ligne depuis chez soi ou la consultation pendant les permanences suffit-elle ?
+- **Q-02** Les membres pourront-ils réserver eux-mêmes ou devront-ils toujours passer par un bénévole ?
+- **Q-03** Quels incidents et entretiens faut-il conserver dans l’historique d’un objet ? Que garde-t-on après son retrait du catalogue ?
+- **Q-04** Les bénévoles doivent-ils pouvoir créer d’autres formules d’abonnement en plus du plein tarif et du tarif réduit ?
+- **Q-05** Parmi les rappels, les confirmations et les reçus, lesquels souhaitez-vous envoyer par e-mail ?
+- **Q-06** Le planning des permanences doit-il être intégré a l’application ?
+- **Q-07** Qui sera chargé des comptes, des sauvegardes et de la reprise des données existantes ?
 
 

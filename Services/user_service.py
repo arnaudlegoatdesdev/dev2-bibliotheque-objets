@@ -713,7 +713,7 @@ def ensure_default_admin(
             date_naissance=date(2000, 1, 1),
             email=normalized_email,
             password=password,
-            telephone="0000000000",
+            telephone="0470000000",
             image="avatars/admin.png",
             role=RoleUser.ADMINISTRATEUR,
         )
