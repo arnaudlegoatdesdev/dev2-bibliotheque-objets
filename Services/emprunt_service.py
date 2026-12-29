@@ -7,7 +7,7 @@ from Enums.EtatObjet import EtatObjet
 from Enums.StatutAbonnement import StatutAbonnement
 from Enums.StatutEmprunt import StatutEmprunt
 from Enums.StatutObjet import StatutObjet
-from Exceptions.application_exceptions import ValidationException
+from Exceptions.application_exceptions import StorageException, ValidationException
 from Models.Emprunt import Emprunt
 from Repositories.emprunt_repository import EmpruntRepository
 from Repositories.objetRepository import ObjetRepository
@@ -312,6 +312,22 @@ class EmpruntService:
 
         return True
 
+    def sauvegarder(self, emprunt, objets):
+        anciens_objets = []
+
+        try:
+            for objet in objets:
+                ancien = self._objet_repo.get_by_id(objet.id_objet)
+                self._objet_repo.update(objet)
+                anciens_objets.append(ancien)
+
+            self._emprunt_repo.enregistrer(emprunt)
+
+        except StorageException:
+            for ancien in reversed(anciens_objets):
+                self._objet_repo.update(ancien)
+            raise
+
     def creer_emprunt(
         self,
         id_membre: Any,
@@ -391,9 +407,8 @@ class EmpruntService:
             objet.statut = StatutObjet.EMPRUNTE
             if hasattr(objet, "update_at"):
                 objet.update_at = datetime.now()
-            self._objet_repo.update(objet)
 
-        self._emprunt_repo.enregistrer(emprunt)
+        self.sauvegarder(emprunt, objets)
         return emprunt
 
     def enregistrer_retour(
@@ -485,9 +500,7 @@ class EmpruntService:
         emprunt.caution_restituer = caution_restituee
         emprunt.update_at = datetime.now()
 
-        for objet in objets_mis_a_jour:
-            self._objet_repo.update(objet)
-        self._emprunt_repo.enregistrer(emprunt)
+        self.sauvegarder(emprunt, objets_mis_a_jour)
         return emprunt
 
     def prolonger_emprunt(
