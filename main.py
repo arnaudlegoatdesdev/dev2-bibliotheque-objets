@@ -4,31 +4,33 @@ import logging
 from pathlib import Path
 
 from Exceptions.application_exceptions import ApplicationException
+from Repositories.abonnement_repository import AbonnementRepository
+from Repositories.categorie_valeur_repository import CategorieValeurRepository
+from Repositories.emprunt_repository import EmpruntRepository
+from Repositories.formule_abonnement_repository import FormuleAbonnementRepository
+from Repositories.membre_Repository import MembreRepository
+from Repositories.objetRepository import ObjetRepository
+from Repositories.reservation_repository import ReservationRepository
+from Repositories.sauvegarde_repository import SauvegardeRepository
+from Repositories.type_objet_repository import TypeObjetRepository
+from Repositories.user_repository import UserRepository
 from Services.ObjetService import ObjetService
 from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
 from Services.categorie_valeur_service import CategorieValeurService
 from Services.emprunt_service import EmpruntService
+from Services.facture_emprunt_service import FactureEmpruntService
 from Services.formule_abonnement_service import FormuleAbonnementService
 from Services.membre_service import MembreService
+from Services.notification_service import NotificationService
 from Services.password_hasher import PasswordHasher
 from Services.password_service import PasswordService
 from Services.reservation_service import ReservationService
 from Services.sauvegarde_service import SauvegardeService
+from Services.statistiques_service import StatistiquesService
 from Services.type_objet_service import TypeObjetService
 from Services.user_service import UserService, ensure_default_admin
 from UI.TUI.textual_app.app import BibliothequeTextualApp
-
-from Repositories.abonnement_repository import AbonnementRepository
-from Repositories.formule_abonnement_repository import FormuleAbonnementRepository
-from Repositories.membre_Repository import MembreRepository
-from Repositories.objetRepository import ObjetRepository
-from Repositories.user_repository import UserRepository
-from Repositories.categorie_valeur_repository import CategorieValeurRepository
-from Repositories.emprunt_repository import EmpruntRepository
-from Repositories.type_objet_repository import TypeObjetRepository
-from Repositories.reservation_repository import ReservationRepository
-from Repositories.sauvegarde_repository import SauvegardeRepository
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +133,12 @@ def build_textual_app(
         reservation_repo=reservation_repository,
         categorie_repo=categorie_valeur_repository,
     )
+
+    notification_service = NotificationService(
+        membre_source=membre_service,
+        objet_source=objet_service,
+    )
+
     reservation_service = ReservationService(
         reservation_repo=reservation_repository,
         emprunt_repo=emprunt_repository,
@@ -140,6 +148,7 @@ def build_textual_app(
         abonnement_repo=abonnement_repository,
         auth_service=auth_service,
         types_fete=types_fete,
+        notification_service=notification_service,
     )
     sauvegarde_service = SauvegardeService(
         sauvegarde_repo=sauvegarde_repository,
@@ -147,7 +156,22 @@ def build_textual_app(
         dossier_data=dossier_data,
     )
 
-    app = BibliothequeTextualApp(
+    facture_service = FactureEmpruntService(
+        membre_source=membre_service,
+        objet_source=objet_service,
+        user_source=user_service,
+    )
+    statistiques_service = StatistiquesService(
+        membre_source=membre_service,
+        objet_source=objet_service,
+        reservation_source=reservation_service,
+        emprunt_source=emprunt_service,
+        abonnement_source=abonnement_service,
+        formule_source=formule_service,
+        user_source=user_service,
+    )
+
+    return BibliothequeTextualApp(
         user_service=user_service,
         auth_service=auth_service,
         password_service=password_service,
@@ -160,9 +184,10 @@ def build_textual_app(
         reservation_service=reservation_service,
         sauvegarde_service=sauvegarde_service,
         categorie_valeur_service=categorie_valeur_service,
+        facture_service=facture_service,
+        statistiques_service=statistiques_service,
+        notification_service=notification_service,
     )
-
-    return app
 
 
 def main() -> int:
@@ -180,6 +205,7 @@ def main() -> int:
         logger.exception("Erreur fatale non gérée dans main().")
         print("Une erreur interne inattendue est survenue.")
         return 2
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

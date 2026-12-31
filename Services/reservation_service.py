@@ -20,6 +20,7 @@ from Repositories.reservation_repository import ReservationRepository
 from Services.auth_service import AuthService
 from Services.emprunt_service import EmpruntService
 from Services.id_generator import next_prefixed_id
+from Services.notification_service import NotificationService, logger
 
 
 def trois_mois_apres(jour: date) -> date:
@@ -51,6 +52,7 @@ class ReservationService:
         auth_service: AuthService | None = None,
         types_fete,
         maintenant=datetime.now,
+        notification_service: NotificationService | None = None,
     ):
 
         """Signature : def __init__(self, *, reservation_repo: ReservationRepository | None = None, emprunt_repo: EmpruntRepository | None = None, emprunt_service: EmpruntService | None = None, objet_repo: ObjetRepository | None = None, membre_repo: MembreRepository | None = None, abonnement_repo: AbonnementRepository | None = None, auth_service: AuthService | None = None, types_fete, maintenant=datetime.now) -> None
@@ -74,6 +76,7 @@ class ReservationService:
         self._auth = auth_service
         self._types_fete = {str(identifiant) for identifiant in types_fete}
         self._maintenant = maintenant
+        self._notification_service = notification_service
 
     def _repo_emprunts(self):
         if self._emprunt_repo is not None:
@@ -385,7 +388,25 @@ class ReservationService:
             update_at=maintenant,
         )
 
-        return self._reservations.enregistrer(reservation)
+        saved = self._reservations.enregistrer(reservation)
+
+        notification_service = getattr(self, "_notification_service", None)
+        if notification_service is not None:
+            try:
+                ok, msg = notification_service.envoyer_confirmation_reservation(saved)
+                if ok:
+                    logger.info(msg)
+                else:
+                    logger.warning(msg)
+            except Exception as exc:
+                logger.warning(
+                    "Échec envoi e-mail de confirmation pour la réservation %s : %s",
+                    nouvel_id,
+                    exc,
+                )
+
+
+        return saved
 
     def _confirmee(self, id_reservation):
         reservation = self.consulter(id_reservation)
@@ -663,3 +684,4 @@ class ReservationService:
 
         reservation.cloturer(StatutReservation.TERMINEE, self._maintenant())
         return self._reservations.enregistrer(reservation)
+

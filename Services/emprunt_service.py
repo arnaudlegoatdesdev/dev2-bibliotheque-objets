@@ -15,6 +15,7 @@ from Repositories.reservation_repository import ReservationRepository
 from Services.ObjetService import ObjetService
 from Services.abonnement_service import AbonnementService
 from Services.auth_service import AuthService
+from Services.facture_emprunt_service import FactureEmpruntService
 from Services.formule_abonnement_service import FormuleAbonnementService
 from Services.id_generator import next_prefixed_id
 

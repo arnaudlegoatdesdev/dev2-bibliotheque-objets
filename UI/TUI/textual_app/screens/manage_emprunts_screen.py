@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import subprocess
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import (
     Button,
@@ -19,6 +21,8 @@ from textual.widgets import (
     Static,
 )
 from textual.widgets.option_list import Option
+
+from Services.facture_emprunt_service import FactureEmpruntService
 
 
 def _get_current_session_id(app: Any) -> str:
@@ -627,6 +631,76 @@ def _load_objet_map(app: Any) -> dict[str, str]:
         if obj_id and nom:
             labels[obj_id] = nom
     return labels
+class _FacturePreviewModal(ModalScreen[None]):
+    """Aperçu d'une facture d'emprunt avec impression système directe."""
+
+    BINDINGS = [("escape", "dismiss", "Fermer")]
+
+    DEFAULT_CSS = """
+    _FacturePreviewModal {
+        align: center middle;
+    }
+    _FacturePreviewModal #invoice-box {
+        width: 86;
+        max-width: 95%;
+        height: 82%;
+        padding: 1 2;
+        border: round $accent;
+        background: $surface;
+    }
+    _FacturePreviewModal .invoice-scroll {
+        height: 1fr;
+        border: solid $panel-lighten-2;
+        padding: 1;
+        margin-bottom: 1;
+    }
+    _FacturePreviewModal .invoice-actions {
+        height: auto;
+        align: right middle;
+    }
+    _FacturePreviewModal Button {
+        margin-left: 1;
+    }
+    """
+
+    def __init__(self, invoice_text: str, reference: str = "Emprunt") -> None:
+        super().__init__()
+        self._invoice_text = invoice_text
+        self._reference = reference
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="invoice-box"):
+            yield Label(f"Facture — {self._reference}", classes="title")
+            with VerticalScroll(classes="invoice-scroll"):
+                yield Static(self._invoice_text, markup=False)
+            yield Static("", id="invoice-status", classes="feedback")
+            with Horizontal(classes="invoice-actions"):
+                yield Button("Imprimer", variant="primary", id="btn-send-printer")
+                yield Button("Fermer", id="btn-close")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        bid = event.button.id
+        if bid == "btn-close":
+            self.dismiss(None)
+        elif bid == "btn-send-printer":
+            status = self.query_one("#invoice-status", Static)
+            try:
+                proc = subprocess.run(
+                    ["lp", "-t", f"Facture_{self._reference}"],
+                    input=self._invoice_text,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=10,
+                )
+                if proc.returncode == 0:
+                    status.update("Facture envoyée à l'imprimante.")
+                else:
+                    err = (proc.stderr or proc.stdout or "commande lp indisponible").strip()
+                    status.update(f"Impression impossible : {err}")
+            except Exception as exc:
+                status.update(f"Impression impossible : {exc}")
 
 
 class ManageEmpruntsScreen(Screen[None]):
@@ -647,7 +721,10 @@ class ManageEmpruntsScreen(Screen[None]):
         yield Header(show_clock=True)
         with Vertical(classes="manage-panel"):
             yield Label("Gestion des emprunts", classes="title")
-            yield Static("Suivi des prêts, retours, cautions restituées et prolongations.", classes="subtitle")
+            yield Static(
+                "Suivi des prêts, retours, cautions restituées et prolongations.",
+                classes="subtitle",
+            )
             with Horizontal(classes="toolbar-row"):
                 yield Input(
                     placeholder="Rechercher (ID, membre, objet, bénévole)...",
@@ -670,7 +747,7 @@ class ManageEmpruntsScreen(Screen[None]):
 
             yield DataTable(id="manage-table", classes="manage-table", cursor_type="row")
             yield Static(
-                "Sélectionnez un emprunt pour afficher ses détails.",
+                "Sélectionnez un emprunt pour afficher ses détails ou imprimer sa facture.",
                 id="detail-box",
                 classes="detail-box",
             )
@@ -679,6 +756,7 @@ class ManageEmpruntsScreen(Screen[None]):
                 yield Button("Créer", variant="primary", id="btn-create")
                 yield Button("Retour", id="btn-retour")
                 yield Button("Prolonger", id="btn-prolonger")
+                yield Button("Imprimer facture", id="btn-print-invoice", disabled=True)
                 yield Button("Rafraîchir", id="btn-refresh")
                 yield Button("Fermer", id="btn-back")
 
@@ -723,9 +801,11 @@ class ManageEmpruntsScreen(Screen[None]):
         formatted: list[str] = []
         for oid in ids:
             clean_id = str(oid).strip()
+            if not clean_id:
+                continue
             nom = self._objet_labels.get(clean_id.upper())
-            formatted.append(f"{clean_id} — {nom}" if nom else clean_id)
-        return ", ".join(formatted)
+            formatted.append(nom or clean_id)
+        return ", ".join(formatted) if formatted else "—"
 
     def _statut_emprunt(self, item: dict[str, Any]) -> str:
         target = item.get("_obj", item) if isinstance(item, dict) and "_obj" in item else item
@@ -744,6 +824,16 @@ class ManageEmpruntsScreen(Screen[None]):
             "RETARD": "En retard",
             "RENDU": "Retourné",
         }.get(code, code)
+
+    def _get_facture_service(self) -> FactureEmpruntService:
+        existing = getattr(self.app, "facture_service", None)
+        if isinstance(existing, FactureEmpruntService):
+            return existing
+        return FactureEmpruntService(
+            membre_source=getattr(self.app, "membre_service", None) or getattr(self.app, "membre_repo", None),
+            objet_source=getattr(self.app, "objet_service", None) or getattr(self.app, "objet_repo", None),
+            user_source=getattr(self.app, "user_service", None) or getattr(self.app, "auth_service", None),
+        )
 
     def _refresh_data(self, status_message: str | None = None) -> None:
         self._membre_labels, _ = _load_membre_maps(self.app)
@@ -811,9 +901,10 @@ class ManageEmpruntsScreen(Screen[None]):
 
     def _set_selected(self, item: dict[str, Any] | None) -> None:
         self._selected = item
+        self.query_one("#btn-print-invoice", Button).disabled = item is None
         detail = self.query_one("#detail-box", Static)
         if not item:
-            detail.update("Sélectionnez un emprunt pour afficher ses détails.")
+            detail.update("Sélectionnez un emprunt pour afficher ses détails ou imprimer sa facture.")
             return
         caution_restituer_txt = _format_caution_restituer(item)
         statut_txt = self._statut_label(self._statut_emprunt(item))
@@ -830,6 +921,12 @@ class ManageEmpruntsScreen(Screen[None]):
         )
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        idx = event.cursor_row
+        self._set_selected(
+            self._filtered[idx] if idx is not None and 0 <= idx < len(self._filtered) else None
+        )
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         idx = event.cursor_row
         self._set_selected(
             self._filtered[idx] if idx is not None and 0 <= idx < len(self._filtered) else None
@@ -877,3 +974,20 @@ class ManageEmpruntsScreen(Screen[None]):
                 _ProlongerEmpruntModal(self._selected, self._membre_label(self._selected)),
                 lambda msg: self._refresh_data(msg) if msg else None,
             )
+        elif bid == "btn-print-invoice":
+            if not self._selected:
+                self.query_one("#manage-feedback", Static).update(
+                    "Veuillez d'abord sélectionner un emprunt pour imprimer sa facture."
+                )
+                return
+            try:
+                facture_service = self._get_facture_service()
+                texte = facture_service.generer_facture(self._selected)
+            except Exception as exc:
+                self.query_one("#manage-feedback", Static).update(
+                    f"Erreur génération facture : {exc}"
+                )
+                return
+            ref = _read_field(self._selected, "id_emprunt", "id") or "Emprunt"
+            self.query_one("#manage-feedback", Static).update(f"Facture prête pour {ref}.")
+            self.app.push_screen(_FacturePreviewModal(texte, ref))

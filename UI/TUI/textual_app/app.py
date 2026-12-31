@@ -1,6 +1,8 @@
 from textual.app import App
 
-
+from Services.facture_emprunt_service import FactureEmpruntService
+from Services.notification_service import NotificationService
+from Services.statistiques_service import StatistiquesService
 from UI.TUI.textual_app.screens.login_screen import LoginScreen
 
 from typing import TYPE_CHECKING
@@ -21,9 +23,9 @@ if TYPE_CHECKING:
     from Services.type_objet_service import TypeObjetService
     from Services.emprunt_service import EmpruntService
 
-
 class BibliothequeTextualApp(App):
     """Application TUI Textual complète pour la gestion de la bibliothèque d'objets."""
+
     CSS = """
             /* === Mise en page globale === */
             Screen {
@@ -44,6 +46,12 @@ class BibliothequeTextualApp(App):
             .subtitle {
                 color: $text-muted;
                 margin-bottom: 1;
+            }
+
+            .section-title {
+                margin-top: 1;
+                text-style: bold;
+                color: $accent;
             }
 
             .field-label {
@@ -97,6 +105,34 @@ class BibliothequeTextualApp(App):
                 margin: 1 0;
                 border: solid $primary-lighten-2;
                 background: $surface;
+            }
+
+            /* === Statistiques (KPI, bénévole MVP, scroll) === */
+            .highlight-box {
+                height: auto;
+                padding: 0 2;
+                margin-bottom: 1;
+                border: round $accent;
+                background: $surface;
+                text-style: bold;
+            }
+
+            .kpi-row {
+                height: auto;
+                margin-bottom: 1;
+            }
+
+            .kpi-card {
+                width: 1fr;
+                height: auto;
+                margin-right: 1;
+                padding: 0 1;
+                border: solid $primary-lighten-2;
+                background: $surface;
+            }
+
+            .stats-scroll {
+                height: 1fr;
             }
 
             /* === Barres d'outils, tableaux & détails === */
@@ -174,7 +210,8 @@ class BibliothequeTextualApp(App):
             ConfirmLogoutScreen,
             _CreerSauvegardeModal,
             _ConfirmerReexecutionModal,
-            _ConfirmerRestaurationModal {
+            _ConfirmerRestaurationModal,
+            _FacturePreviewModal {
                 align: center middle;
                 background: rgba(0, 0, 0, 0.55);
             }
@@ -235,6 +272,16 @@ class BibliothequeTextualApp(App):
             Screen #btn-create:hover,
             Screen .btn-create:hover {
                 background: #23995b !important;
+            }
+
+            Screen #btn-print-invoice,
+            Screen #btn-export {
+                background: #0f766e !important;
+                border: tall #14b8a6 !important;
+            }
+            Screen #btn-print-invoice:hover,
+            Screen #btn-export:hover {
+                background: #0d9488 !important;
             }
 
             Screen #btn-rerun,
@@ -306,7 +353,9 @@ class BibliothequeTextualApp(App):
         reservation_service: ReservationService,
         sauvegarde_service: SauvegardeService,
         categorie_valeur_service: CategorieValeurService,
-
+        facture_service: FactureEmpruntService,
+        statistiques_service: StatistiquesService | None = None,
+        notification_service: NotificationService | None = None,
     ) -> None:
         super().__init__()
         self.user_service = user_service
@@ -321,6 +370,9 @@ class BibliothequeTextualApp(App):
         self.reservation_service = reservation_service
         self.sauvegarde_service = sauvegarde_service
         self.emprunt_service = emprunt_service
+        self.facture_service = facture_service
+        self.statistiques_service = statistiques_service
+        self.notification_service = notification_service
         self.current_session: dict | None = None
 
     def on_mount(self) -> None:
