@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import argparse
 import logging
+import os
+import sys
 from pathlib import Path
+from typing import Literal
 
 from Exceptions.application_exceptions import ApplicationException
 from Repositories.abonnement_repository import AbonnementRepository
@@ -30,12 +34,17 @@ from Services.sauvegarde_service import SauvegardeService
 from Services.statistiques_service import StatistiquesService
 from Services.type_objet_service import TypeObjetService
 from Services.user_service import UserService, ensure_default_admin
+from UI.GUI.app import run_gui_app
+from UI.GUI.state import GuiServices
 from UI.TUI.textual_app.app import BibliothequeTextualApp
 
 logger = logging.getLogger(__name__)
 
+UiMode = Literal["gui", "tui"]
+
 
 def configure_logging() -> None:
+    """Configure la journalisation fichier dans logs/app.log."""
     log_dir = Path("logs")
     log_dir.mkdir(parents=True, exist_ok=True)
 
@@ -51,7 +60,7 @@ def configure_logging() -> None:
     root_logger.addHandler(file_handler)
 
 
-def build_textual_app(
+def build_services(
     data_file: str | Path = Path("data/users.json"),
     membres_file: str | Path = Path("data/membres.json"),
     formules_file: str | Path = Path("data/formules_abonnement.json"),
@@ -64,8 +73,8 @@ def build_textual_app(
     sauvegardes_file: str | Path = Path("data/sauvegardes.json"),
     dossier_data: str | Path = Path("data"),
     types_fete: set[str] | list[str] | tuple[str, ...] = (),
-) -> BibliothequeTextualApp:
-    """Instancie les services, garantit l'admin par défaut et retourne l'application Textual."""
+) -> GuiServices:
+    """Instancie les repositories et services, garantit l'admin par defaut."""
     user_repository = UserRepository(data_file)
     hasher = PasswordHasher(min_length=4)
     user_service = UserService(repository=user_repository, password_hasher=hasher)
@@ -171,7 +180,7 @@ def build_textual_app(
         user_source=user_service,
     )
 
-    return BibliothequeTextualApp(
+    return GuiServices(
         user_service=user_service,
         auth_service=auth_service,
         password_service=password_service,
@@ -190,19 +199,139 @@ def build_textual_app(
     )
 
 
-def main() -> int:
-    """Point d'entrée principal : lance l'interface Textual."""
+def build_textual_app(
+    data_file: str | Path = Path("data/users.json"),
+    membres_file: str | Path = Path("data/membres.json"),
+    formules_file: str | Path = Path("data/formules_abonnement.json"),
+    abonnements_file: str | Path = Path("data/abonnements.json"),
+    categories_valeur_file: str | Path = Path("data/categories_valeur.json"),
+    types_objet_file: str | Path = Path("data/types_objet.json"),
+    objets_file: str | Path = Path("data/objets.json"),
+    emprunts_file: str | Path = Path("data/emprunts.json"),
+    reservations_file: str | Path = Path("data/reservations.json"),
+    sauvegardes_file: str | Path = Path("data/sauvegardes.json"),
+    dossier_data: str | Path = Path("data"),
+    types_fete: set[str] | list[str] | tuple[str, ...] = (),
+    services: GuiServices | None = None,
+) -> BibliothequeTextualApp:
+    """Retourne l'application Textual branchee sur les services partages."""
+    active_services = services or build_services(
+        data_file=data_file,
+        membres_file=membres_file,
+        formules_file=formules_file,
+        abonnements_file=abonnements_file,
+        categories_valeur_file=categories_valeur_file,
+        types_objet_file=types_objet_file,
+        objets_file=objets_file,
+        emprunts_file=emprunts_file,
+        reservations_file=reservations_file,
+        sauvegardes_file=sauvegardes_file,
+        dossier_data=dossier_data,
+        types_fete=types_fete,
+    )
+    return BibliothequeTextualApp(
+        user_service=active_services.user_service,
+        auth_service=active_services.auth_service,
+        password_service=active_services.password_service,
+        membre_service=active_services.membre_service,
+        formule_service=active_services.formule_service,
+        abonnement_service=active_services.abonnement_service,
+        type_objet_service=active_services.type_objet_service,
+        objet_service=active_services.objet_service,
+        emprunt_service=active_services.emprunt_service,
+        reservation_service=active_services.reservation_service,
+        sauvegarde_service=active_services.sauvegarde_service,
+        categorie_valeur_service=active_services.categorie_valeur_service,
+        facture_service=active_services.facture_service,
+        statistiques_service=active_services.statistiques_service,
+        notification_service=active_services.notification_service,
+    )
+
+
+def run_gui(services: GuiServices | None = None) -> None:
+    """Lance l'interface graphique Tkinter."""
+    active_services = services or build_services()
+    run_gui_app(services=active_services)
+
+
+def run_tui(services: GuiServices | None = None) -> None:
+    """Lance l'interface terminal Textual."""
+    app = build_textual_app(services=services)
+    app.run()
+
+
+def _prompt_ui_mode(default_mode: Literal["gui", "tui"] = "gui") -> UiMode:
+    """Demande interactivement quelle interface lancer."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return default_mode
+
+    print("\nChoisissez l'interface a lancer :")
+    print("  1) GUI (Tkinter)")
+    print("  2) TUI (Textual)")
+
+    choices: dict[str, UiMode] = {
+        "1": "gui",
+        "gui": "gui",
+        "tkinter": "gui",
+        "2": "tui",
+        "tui": "tui",
+        "textual": "tui",
+    }
+
+    while True:
+        try:
+            raw = input(f"Votre choix [1/2, defaut={default_mode}]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return default_mode
+
+        if not raw:
+            return default_mode
+        if raw in choices:
+            return choices[raw]
+        print("Choix invalide. Entrez 1 (GUI) ou 2 (TUI).")
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    env_mode = (os.getenv("APP_UI") or os.getenv("UI_MODE") or "").strip().lower()
+    default_ui = env_mode if env_mode in {"gui", "tui"} else "ask"
+
+    parser = argparse.ArgumentParser(
+        description="Bibliotheque d'objets - GUI (Tkinter) / TUI (Textual)"
+    )
+    parser.add_argument(
+        "--ui",
+        choices=("ask", "gui", "tui"),
+        default=default_ui,
+        help=(
+            "Interface a lancer : 'gui' (Tkinter), 'tui' (Textual) "
+            "ou 'ask' (choix interactif au lancement). Defaut : ask."
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Point d'entree principal : demande GUI/TUI ou utilise --ui / APP_UI."""
     configure_logging()
+    args = _parse_args(argv)
+
     try:
-        app = build_textual_app()
-        app.run()
+        selected_ui: UiMode = (
+            _prompt_ui_mode(default_mode="gui") if args.ui == "ask" else args.ui
+        )
+        services = build_services()
+        if selected_ui == "tui":
+            run_tui(services)
+        else:
+            run_gui(services)
         return 0
     except ApplicationException as exc:
-        logger.error("Erreur applicative interceptée : %s", exc.message)
+        logger.error("Erreur applicative interceptee : %s", exc.message)
         print(f"Erreur : {exc.message}")
         return 1
     except Exception:
-        logger.exception("Erreur fatale non gérée dans main().")
+        logger.exception("Erreur fatale non geree dans main().")
         print("Une erreur interne inattendue est survenue.")
         return 2
 

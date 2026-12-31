@@ -72,6 +72,13 @@ def _construire_dossier_sauvegarde(
     dossier.mkdir(parents=True, exist_ok=True)
     return dossier
 
+def _formater_url_sauvegarde(url_brute: str, destination: Path) -> str:
+    valeur = (url_brute or "").strip()
+    scheme = urlparse(valeur).scheme.lower()
+    if scheme in {"http", "https", "file"}:
+        return valeur
+    return destination.resolve().as_uri()
+
 
 class SauvegardeService:
     def __init__(
@@ -237,21 +244,6 @@ class SauvegardeService:
         url: str,
         id_session: str,
     ) -> Sauvegarde:
-
-        """Signature : def creer_et_executer_sauvegarde(self, *, titre: str, description: str, url: str, id_session: str) -> Sauvegarde
-
-        Résumé : Authentifie l'utilisateur, génère un identifiant `SVG`, copie les fichiers JSON de données vers la destination et enregistre la sauvegarde.
-
-        PRE : `self._auth`, `self._repo` et `self._dossier_data` sont initialisés ; `self._maintenant` est appelable.
-
-        POST : Crée le dossier horodaté contenant les copies atomiques des JSON et persiste l'entité `Sauvegarde` dans `self._repo`.
-
-        Exceptions :
-        - ValidationException : si `titre` est vide, le matricule est introuvable, le dossier source est absent, ou la copie d'un fichier échoue.
-        - AuthenticationException : si `id_session` est invalide ou expirée.
-        """
-
-
         titre_clean = (titre or "").strip()
         if not titre_clean:
             raise ValidationException("Le titre de la sauvegarde est obligatoire.")
@@ -259,6 +251,7 @@ class SauvegardeService:
         matricule = self._matricule(id_session)
         now = self._maintenant()
         destination = _resoudre_dossier_cible(url)
+        url_sauvegarde = _formater_url_sauvegarde(url, destination)
 
         existants = [s.id_sauvegarde for s in self._repo.lister()]
         nouvel_id = str(next_prefixed_id("SVG", existants))
@@ -275,7 +268,7 @@ class SauvegardeService:
             titre=titre_clean,
             description=(description or "").strip(),
             date=now,
-            url=url.strip(),
+            url=url_sauvegarde,
             id_benevole=matricule,
             create_at=now,
             update_at=now,

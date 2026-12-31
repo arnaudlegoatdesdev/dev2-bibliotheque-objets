@@ -54,9 +54,13 @@ class Sauvegarde:
     @staticmethod
     def _valider_url(valeur: object) -> str:
         url = Sauvegarde._valider_texte(valeur, "url")
-        if not (url.startswith("https://") or url.startswith("http://") or url.startswith("file://")):
-            raise ValueError("L'URL de sauvegarde doit commencer par http://, https:// ou file://.")
-        return url
+        if url.startswith(("https://", "http://", "file://")):
+            return url
+        # Si tu veux garder la validation stricte du domaine, laisse lever ValueError
+        # et normalise uniquement dans SauvegardeService / _CreerSauvegardeDialog.
+        raise ValueError(
+            "L'URL de sauvegarde doit commencer par http://, https:// ou file://."
+        )
 
     @property
     def id_sauvegarde(self) -> str:
