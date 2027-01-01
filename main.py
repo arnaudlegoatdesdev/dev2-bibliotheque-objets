@@ -157,6 +157,7 @@ def build_services(
         abonnement_repo=abonnement_repository,
         auth_service=auth_service,
         types_fete=types_fete,
+        type_objet_repo=type_objet_repository,
         notification_service=notification_service,
     )
     sauvegarde_service = SauvegardeService(

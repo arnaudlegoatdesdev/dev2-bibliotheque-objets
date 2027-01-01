@@ -8,6 +8,7 @@ from Enums.StatutReservation import StatutReservation
 from Exceptions.application_exceptions import (
     MembreNotFoundException,
     ObjetNotFound,
+    TypeObjetNotFound,
     ValidationException,
 )
 from Models.Emprunt import Emprunt
@@ -51,6 +52,7 @@ class ReservationService:
         abonnement_repo: AbonnementRepository | None = None,
         auth_service: AuthService | None = None,
         types_fete,
+        type_objet_repo=None,
         maintenant=datetime.now,
         notification_service: NotificationService | None = None,
     ):
@@ -71,6 +73,7 @@ class ReservationService:
         self._emprunt_repo = emprunt_repo
         self._emprunts = emprunt_service
         self._objets = objet_repo
+        self._type_objet_repo = type_objet_repo
         self._membres = membre_repo
         self._abonnements = abonnement_repo
         self._auth = auth_service
@@ -153,7 +156,19 @@ class ReservationService:
         if datetime.combine(retrait, heure_fin) <= maintenant:
             raise ValidationException("Cette permanence est déja terminée.")
 
-        if str(objet.id_type_objet) in self._types_fete:
+        materiel_fete = str(objet.id_type_objet) in self._types_fete
+
+        if not materiel_fete and self._type_objet_repo is not None:
+            try:
+                type_objet = self._type_objet_repo.get_by_id(objet.id_type_objet)
+            except TypeObjetNotFound as exc:
+                raise ValidationException("Type d'objet introuvable.") from exc
+
+            titre = type_objet.titre.strip().lower()
+            titre = titre.replace("é", "e").replace("ê", "e")
+            materiel_fete = titre == "materiel de fete"
+
+        if materiel_fete:
             if retrait.weekday() != 5:
                 raise ValidationException("Le matériel de fête se retire le samedi.")
 
