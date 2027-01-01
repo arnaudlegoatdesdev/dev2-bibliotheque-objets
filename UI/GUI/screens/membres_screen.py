@@ -102,7 +102,7 @@ class _MembreDialog(tk.Toplevel):
         self._nom_var = tk.StringVar(value=_read_field(self.target_membre, "nom"))
         self._prenom_var = tk.StringVar(value=_read_field(self.target_membre, "prenom"))
         self._tel_var = tk.StringVar(
-            value=_read_field(self.target_membre, "tel", "telephone")
+            value=_read_field(self.target_membre, "telephone", "tel")
         )
         self._email_var = tk.StringVar(value=_read_field(self.target_membre, "email"))
         self._adresse_var = tk.StringVar(
@@ -202,9 +202,9 @@ class _MembreDialog(tk.Toplevel):
             return
         nom = self._nom_var.get().strip()
         prenom = self._prenom_var.get().strip()
-        tel = self._tel_var.get().strip()
+        telephone = self._tel_var.get().strip() or None
         email = self._email_var.get().strip()
-        adresse = self._adresse_var.get().strip()
+        adresse = self._adresse_var.get().strip() or None
         if not nom or not prenom or not email:
             self._show_error("Nom, prénom et e-mail sont obligatoires.")
             return
@@ -215,27 +215,34 @@ class _MembreDialog(tk.Toplevel):
 
         try:
             if self.action == "create":
-                fn = getattr(self.membre_service, "create_membre", None) or getattr(
-                    self.membre_service, "creer_membre", None
-                )
+                if self.formule_choices and not id_formule:
+                    self._show_error("Veuillez sélectionner une formule d'abonnement.")
+                    return
+                fn = getattr(self.membre_service, "create_membre_with_abonnement", None)
                 if not callable(fn):
                     self._show_error("Création membre indisponible.")
                     return
-                try:
-                    fn(
-                        nom=nom,
-                        prenom=prenom,
-                        tel=tel,
-                        email=email,
-                        adresse=adresse,
-                        id_type_abonnement=id_formule or None,
-                        id_session=session_id,
-                    )
-                except TypeError:
-                    fn(nom, prenom, tel, email, adresse, session_id)
-                self.result_message = f"Membre {prenom} {nom} créé."
+                created = fn(
+                    session_id=session_id,
+                    nom=nom,
+                    prenom=prenom,
+                    id_formule_abonnement=id_formule,
+                    email=email,
+                    telephone=telephone,
+                    adresse=adresse,
+                )
+                membre_info = created.get("membre", {}) if isinstance(created, dict) else {}
+                id_membre = membre_info.get("id_membre", "")
+                self.result_message = (
+                    f"Membre {prenom} {nom} créé ({id_membre})."
+                    if id_membre
+                    else f"Membre {prenom} {nom} créé."
+                )
             else:
-                id_membre = _read_field(self.target_membre, "id_membre")
+                id_membre = _read_field(self.target_membre, "id_membre", "id")
+                if not id_membre:
+                    self._show_error("Identifiant membre introuvable.")
+                    return
                 fn = getattr(self.membre_service, "update_membre", None) or getattr(
                     self.membre_service, "modifier_membre", None
                 )
@@ -244,16 +251,23 @@ class _MembreDialog(tk.Toplevel):
                     return
                 try:
                     fn(
+                        id_membre=id_membre,
+                        nom=nom,
+                        prenom=prenom,
+                        telephone=telephone,
+                        email=email,
+                        adresse=adresse,
+                        session_id=session_id,
+                    )
+                except TypeError:
+                    fn(
                         id_membre,
                         nom=nom,
                         prenom=prenom,
-                        tel=tel,
+                        tel=telephone,
                         email=email,
                         adresse=adresse,
-                        id_session=session_id,
                     )
-                except TypeError:
-                    fn(id_membre, nom, prenom, tel, email, adresse)
                 self.result_message = f"Membre {id_membre} mis à jour."
             self.grab_release()
             self.destroy()
@@ -383,19 +397,25 @@ class _AbonnementActionDialog(tk.Toplevel):
         self.destroy()
 
     def _submit(self) -> None:
+        if self.abonnement_service is None:
+            self._show_error("Service abonnement indisponible.")
+            return
+
         id_abn = _read_field(self.target_abonnement, "id_abonnement")
+        if not id_abn:
+            self._show_error("Identifiant d'abonnement introuvable.")
+            return
+
         session_id = _get_session_id(self.session)
         raw_formule = self._formule_var.get().strip()
         id_formule = raw_formule.split(" - ", 1)[0].strip() if raw_formule else None
+
         try:
-            try:
-                self.abonnement_service.renew_abonnement(
-                    id_abn,
-                    id_type_abonnement=id_formule,
-                    id_session=session_id,
-                )
-            except TypeError:
-                self.abonnement_service.renew_abonnement(id_abn)
+            self.abonnement_service.renew_abonnement(
+                session_id=session_id,
+                id_abonnement=id_abn,
+                id_type_abonnement=id_formule,
+            )
             self.result_message = f"Abonnement {id_abn} renouvelé (+1 an)."
             self.grab_release()
             self.destroy()

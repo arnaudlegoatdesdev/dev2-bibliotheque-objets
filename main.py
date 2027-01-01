@@ -313,7 +313,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Point d'entree principal : demande GUI/TUI ou utilise --ui / APP_UI."""
+
     configure_logging()
     args = _parse_args(argv)
 
