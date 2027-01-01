@@ -78,7 +78,6 @@ MODULES: tuple[MenuModule, ...] = (
         category="Adhérents & Abonnements",
         service_attrs=("formule_service",),
         screen_factory=ManageFormulesScreen,
-        admin_only=True,
     ),
     # --- Domaine : Catalogue & Objets ---
     MenuModule(
@@ -89,7 +88,6 @@ MODULES: tuple[MenuModule, ...] = (
         category="Catalogue & Objets",
         service_attrs=("categorie_valeur_service",),
         screen_factory=ManageCategoriesValeurScreen,
-        admin_only=True,
     ),
     MenuModule(
         id="btn-manage-types-objet",
@@ -99,7 +97,6 @@ MODULES: tuple[MenuModule, ...] = (
         category="Catalogue & Objets",
         service_attrs=("type_objet_service",),
         screen_factory=ManageTypesObjetScreen,
-        admin_only=True,
     ),
     MenuModule(
         id="btn-manage-objets",
@@ -151,7 +148,6 @@ MODULES: tuple[MenuModule, ...] = (
             "membre_service",
         ),
         screen_factory=StatistiquesScreen,
-        admin_only=True,
         variant="default",
         ),
 )

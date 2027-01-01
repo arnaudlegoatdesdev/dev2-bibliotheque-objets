@@ -1,11 +1,5 @@
 from __future__ import annotations
 
-import re
-from datetime import datetime
-from pathlib import Path
-from typing import Any
-
-
 from datetime import datetime
 from typing import Any
 
@@ -45,7 +39,7 @@ def _read_int(obj: Any, *keys: str, default: int = 0) -> int:
         if isinstance(val, (int, float)):
             return int(val)
         try:
-            cleaned = str(val).replace("€", "").strip()
+            cleaned = str(val).replace("€", "").replace("EUR", "").strip()
             if cleaned:
                 return int(float(cleaned))
         except ValueError:
@@ -118,7 +112,11 @@ class FactureEmpruntService:
             if mid == target_id:
                 prenom = _read(m, "prenom", "first_name")
                 nom = _read(m, "nom", "last_name")
-                nom_complet = f"{prenom} {nom}".strip() or _read(m, "nom_complet") or id_membre
+                nom_complet = (
+                    f"{prenom} {nom}".strip()
+                    or _read(m, "nom_complet")
+                    or id_membre
+                )
                 email = _read(m, "email", "courriel", "mail")
                 return nom_complet, email
         return id_membre, ""
@@ -130,14 +128,23 @@ class FactureEmpruntService:
         for src in (self._user_source, self._membre_source):
             rows = self._fetch_rows(
                 src,
-                ("list_users_detailed", "list_users", "list_membres", "lister", "list_all", "get_all"),
+                (
+                    "list_users_detailed",
+                    "list_users",
+                    "list_membres",
+                    "lister",
+                    "list_all",
+                    "get_all",
+                ),
             )
             for row in rows:
                 for key in ("matricule", "id_utilisateur", "id_membre", "email", "id"):
                     if _read(row, key).lower() == target_id:
                         prenom = _read(row, "prenom", "first_name")
                         nom = _read(row, "nom", "last_name")
-                        full = f"{prenom} {nom}".strip() or _read(row, "nom_complet", "username")
+                        full = f"{prenom} {nom}".strip() or _read(
+                            row, "nom_complet", "username"
+                        )
                         if full:
                             return full
         return id_benevole
@@ -145,39 +152,72 @@ class FactureEmpruntService:
     def _categorie_caution_map(self) -> dict[str, int]:
         rows = self._fetch_rows(
             self._categorie_source,
-            ("lister", "list_categories", "list_all", "get_all"),
+            ("list_categories", "lister", "list_all", "get_all"),
         )
         mapping: dict[str, int] = {}
         for cat in rows:
-            cid = _read(cat, "id_categorie", "id", "code", "nom").lower()
-            caution = _read_int(cat, "caution", "montant_caution", "caution_euros", default=0)
-            if cid:
-                mapping[cid] = caution
+            caution = _read_int(
+                cat,
+                "caution",
+                "montant_caution",
+                "montant",
+                "caution_euros",
+                default=0,
+            )
+            for key in ("id_categorie_valeur", "id_categorie", "id", "code", "nom"):
+                cid = _read(cat, key).lower()
+                if cid:
+                    mapping[cid] = caution
         return mapping
 
-    def _objet_details(self, ids_objets: list[str]) -> list[tuple[str, int]]:
+    def _objet_details(
+        self, ids_objets: list[str], overrides: dict[str, int] | None = None
+    ) -> list[tuple[str, int]]:
         cat_map = self._categorie_caution_map()
         catalog: dict[str, tuple[str, int]] = {}
 
         rows = self._fetch_rows(
             self._objet_source,
-            ("list_objets", "liste_objets", "lister_objets", "lister", "list_all", "get_all"),
+            (
+                "list_objets",
+                "liste_objets",
+                "lister_objets",
+                "lister",
+                "list_all",
+                "get_all",
+            ),
         )
         for o in rows:
             oid = _read(o, "id_objet", "id", "code").upper()
             if not oid:
                 continue
             nom = _read(o, "nom", "titre", "libelle", "designation", "name") or oid
-            caution = _read_int(o, "caution_categorie", "montant_caution", "caution", default=-1)
+            caution = _read_int(
+                o,
+                "caution_categorie",
+                "montant_caution",
+                "caution",
+                default=-1,
+            )
             if caution < 0:
-                cat_key = _read(o, "id_categorie", "categorie_valeur", "categorie", "type_objet").lower()
+                cat_key = _read(
+                    o,
+                    "id_categorie_valeur",
+                    "categorie_valeur_id",
+                    "id_categorie",
+                    "categorie_valeur",
+                    "categorie",
+                    "type_objet",
+                ).lower()
                 caution = cat_map.get(cat_key, 0)
-            catalog[oid] = (nom, caution)
+            catalog[oid] = (nom, max(0, caution))
 
         details: list[tuple[str, int]] = []
         for oid in ids_objets:
             key = oid.strip().upper()
             nom, caution = catalog.get(key, (key, 0))
+            if caution == 0 and overrides and key in overrides:
+                caution = max(0, int(overrides[key]))
             details.append((nom, caution))
         return details
 
@@ -186,17 +226,30 @@ class FactureEmpruntService:
         statut = _read(emprunt, "statut", "status_emprunt") or "—"
         id_membre = _read(emprunt, "id_membre", "membre_id")
         nom_membre, email_membre = self._membre_info(id_membre)
-        benevole = self._benevole_nom(_read(emprunt, "id_benevole", "benevole_id", "matricule_benevole"))
+        benevole = self._benevole_nom(
+            _read(emprunt, "id_benevole", "benevole_id", "matricule_benevole")
+        )
+
+        target = _unwrap(emprunt)
+        raw_overrides = (
+            target.get("objets_cautions")
+            if isinstance(target, dict)
+            else getattr(target, "objets_cautions", None)
+        )
+        overrides: dict[str, int] = {}
+        if isinstance(raw_overrides, dict):
+            for k, v in raw_overrides.items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    overrides[str(k).strip().upper()] = int(v)
 
         ids_objets = _read_ids_objets(emprunt)
-        objets = self._objet_details(ids_objets)
+        objets = self._objet_details(ids_objets, overrides=overrides)
 
         date_debut = _read(emprunt, "date_debut") or "—"
         date_prevu = _read(emprunt, "date_prevu_retour") or "—"
         date_retour = _read(emprunt, "date_retour") or "Non retourné"
         etat_retour = _read(emprunt, "etat_retour") or "—"
 
-        target = _unwrap(emprunt)
         raw_prolonge = (
             target.get("a_ete_prolonge")
             if isinstance(target, dict)
@@ -205,7 +258,19 @@ class FactureEmpruntService:
         prolonge = "Oui" if bool(raw_prolonge) else "Non"
 
         caution_estimee = sum(c for _, c in objets)
-        caution_restituee = _read_int(emprunt, "caution_restituee", default=0)
+        if caution_estimee == 0:
+            caution_estimee = _read_int(
+                emprunt,
+                "caution_totale_estimee",
+                "caution_estimee",
+                default=0,
+            )
+        caution_restituee = _read_int(
+            emprunt,
+            "caution_restituee",
+            "caution_restituer",
+            default=0,
+        )
 
         lines = [
             "=" * 64,

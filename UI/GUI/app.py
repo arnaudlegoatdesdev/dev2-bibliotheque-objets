@@ -15,6 +15,19 @@ ScreenFactory = Callable[
     tk.Misc,
 ]
 
+ADMIN_ONLY_ROUTES: frozenset[str] = frozenset({"utilisateurs", "sauvegardes"})
+ADMIN_ROLES: frozenset[str] = frozenset(
+    {"admin", "administrateur", "administrator", "superadmin", "super_admin"}
+)
+
+
+def _is_admin_session(session: GuiSession | None) -> bool:
+    if session is None:
+        return False
+    role = str(getattr(session, "role", "") or "").strip().lower()
+    normalized = role.replace("-", "_").replace(" ", "_")
+    return normalized in ADMIN_ROLES or "admin" in normalized
+
 
 class BibliothequeTkApp:
     """Application Tkinter sobre (sans emoji ni icone) branchee sur GuiServices."""
@@ -59,6 +72,18 @@ class BibliothequeTkApp:
             self._mount_authenticated_shell("menu")
         else:
             self._mount_login_view()
+
+    def _is_admin(self) -> bool:
+        return _is_admin_session(self.session)
+
+    def _visible_routes(self) -> tuple[tuple[str, str], ...]:
+        if self._is_admin():
+            return self.ROUTES
+        return tuple(
+            (route, label)
+            for route, label in self.ROUTES
+            if route not in ADMIN_ONLY_ROUTES
+        )
 
     def _configure_root_and_styles(self) -> None:
         self.root.title(APP_TITLE)
@@ -249,7 +274,7 @@ class BibliothequeTkApp:
         ).pack(anchor="w", pady=(0, 10))
 
         self._nav_buttons.clear()
-        for route, label in self.ROUTES:
+        for route, label in self._visible_routes():
             item = tk.Canvas(
                 rail,
                 height=36,
@@ -317,10 +342,23 @@ class BibliothequeTkApp:
             self._mount_login_view()
             return
 
+        if route in ADMIN_ONLY_ROUTES and not self._is_admin():
+            if self._current_view is None or self._current_route == route:
+                self._current_route = "menu"
+                self._mount_authenticated_shell("menu")
+            else:
+                self._refresh_nav()
+            self.set_feedback(
+                "err",
+                "Acces reserve aux administrateurs (Utilisateurs / Sauvegardes).",
+            )
+            return
+
         if self._content_host is None or not self._content_host.winfo_exists():
             self._mount_authenticated_shell(route)
             return
 
+        self.clear_feedback()
         self._current_route = route
         if self._current_view is not None:
             try:

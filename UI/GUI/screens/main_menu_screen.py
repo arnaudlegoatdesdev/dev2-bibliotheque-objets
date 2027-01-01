@@ -11,6 +11,19 @@ from UI.GUI.theme import COLORS
 OnNavigate = Callable[[str], None]
 OnLogout = Callable[[], None]
 
+ADMIN_ONLY_ROUTES: frozenset[str] = frozenset({"utilisateurs", "sauvegardes"})
+ADMIN_ROLES: frozenset[str] = frozenset(
+    {"admin", "administrateur", "administrator", "superadmin", "super_admin"}
+)
+
+
+def _is_admin_session(session: GuiSession | None) -> bool:
+    if session is None:
+        return False
+    role = str(getattr(session, "role", "") or "").strip().lower()
+    normalized = role.replace("-", "_").replace(" ", "_")
+    return normalized in ADMIN_ROLES or "admin" in normalized
+
 
 def _get_snapshot(services: GuiServices) -> Any:
     """Recupere un StatistiquesSnapshot via StatistiquesService.calculer()."""
@@ -74,9 +87,19 @@ class MainMenuScreen(ttk.Frame):
         self._kpi_sub_labels: dict[str, tk.Label] = {}
         self._ratio_bars: dict[str, tuple[tk.Frame, tk.Frame, tk.Label]] = {}
         self._detail_labels: dict[str, tk.Label] = {}
+        self._access_notice_var = tk.StringVar(value="")
 
         self._build_ui()
         self.refresh()
+
+    def _visible_modules(self) -> tuple[tuple[str, str], ...]:
+        if _is_admin_session(self.session):
+            return self.MODULES
+        return tuple(
+            (label, route)
+            for label, route in self.MODULES
+            if route not in ADMIN_ONLY_ROUTES
+        )
 
     def _build_ui(self) -> None:
         content = tk.Frame(self, bg=COLORS["bg"], padx=24, pady=20)
@@ -302,7 +325,8 @@ class MainMenuScreen(ttk.Frame):
         btns_grid = tk.Frame(nav_card, bg=COLORS["surface"])
         btns_grid.pack(fill="x")
 
-        for idx, (label, route) in enumerate(self.MODULES):
+        visible_modules = self._visible_modules()
+        for idx, (label, route) in enumerate(visible_modules):
             row, col = divmod(idx, 5)
             btns_grid.columnconfigure(col, weight=1)
             ttk.Button(
@@ -318,7 +342,23 @@ class MainMenuScreen(ttk.Frame):
                 pady=(0, 8 if row == 0 else 0),
             )
 
+        notice_lbl = tk.Label(
+            nav_card,
+            textvariable=self._access_notice_var,
+            bg=COLORS["surface"],
+            fg=COLORS["err_fg"],
+            font=("TkDefaultFont", 9),
+            anchor="w",
+        )
+        notice_lbl.pack(anchor="w", pady=(6, 0))
+
     def _go(self, route: str) -> None:
+        if route in ADMIN_ONLY_ROUTES and not _is_admin_session(self.session):
+            self._access_notice_var.set(
+                "Acces reserve aux administrateurs (Utilisateurs / Sauvegardes)."
+            )
+            return
+        self._access_notice_var.set("")
         if callable(self.on_navigate):
             self.on_navigate(route)
 

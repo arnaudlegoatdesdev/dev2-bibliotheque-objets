@@ -4,13 +4,10 @@ from collections.abc import Callable
 from datetime import date, datetime
 import subprocess
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 from typing import Any
 
-from datetime import datetime
-from tkinter import filedialog
 from UI.GUI.components.pdf_export import export_table_pdf
-
 from UI.GUI.state import GuiServices, GuiSession
 from UI.GUI.theme import COLORS
 
@@ -73,8 +70,14 @@ def _read_bool(item: Any, *keys: str) -> bool:
     return str(val).strip().lower() in {"1", "true", "oui", "yes"}
 
 
+def _format_caution_eur(montant: int | float | None) -> str:
+    if montant is None:
+        return "0 EUR"
+    return f"{int(montant)} EUR"
+
+
 def _format_caution_restituer(item: Any) -> str:
-    val = _read_attr(item, "caution_restituer")
+    val = _read_attr(item, "caution_restituer", "caution_restituee")
     if val is None or val == "":
         return "—"
     return f"{val} EUR"
@@ -679,7 +682,6 @@ class _FacturePreviewDialog(tk.Toplevel):
             font=("TkDefaultFont", 13, "bold"),
         ).pack(side="top", anchor="w", pady=(0, 10))
 
-        # Ancrer le bas avant le zone texte pour garantir la visibilité des boutons
         btns = tk.Frame(card, bg=COLORS["surface"])
         btns.pack(side="bottom", fill="x", pady=(6, 0))
 
@@ -740,7 +742,7 @@ class _FacturePreviewDialog(tk.Toplevel):
             padx=16,
             pady=6,
             font=("TkDefaultFont", 10),
-            cursor="hand2",
+            cursor="arrow",
         )
         btn_close.pack(side="right")
 
@@ -757,7 +759,7 @@ class _FacturePreviewDialog(tk.Toplevel):
             padx=18,
             pady=6,
             font=("TkDefaultFont", 10, "bold"),
-            cursor="hand2",
+            cursor="arrow",
         )
         btn_print.pack(side="right", padx=(0, 8))
 
@@ -794,7 +796,8 @@ class EmpruntsScreen(ttk.Frame):
         ("id_emprunt", "ID", 96),
         ("statut", "Statut", 104),
         ("membre", "Membre", 160),
-        ("objets", "Objets", 210),
+        ("objets", "Objets", 200),
+        ("caution_estimee", "Caution", 98),
         ("date_debut", "Début", 100),
         ("date_prevu_retour", "Retour prévu", 112),
         ("date_retour", "Retour réel", 108),
@@ -913,7 +916,7 @@ class EmpruntsScreen(ttk.Frame):
         ).pack(anchor="w")
         tk.Label(
             title_col,
-            text="Suivi des prêts, retours, cautions restituées et prolongations.",
+            text="Suivi des prêts, retours, cautions et prolongations.",
             bg=COLORS["bg"],
             fg=COLORS["muted"],
             font=("TkDefaultFont", 10),
@@ -1120,23 +1123,25 @@ class EmpruntsScreen(ttk.Frame):
         fields = (
             ("membre", "Membre"),
             ("benevole", "Bénévole"),
+            ("objets", "Objets"),
+            ("caution_estimee", "Caution estimée"),
             ("periode", "Début / Prévu"),
             ("retour", "Retour réel"),
             ("etat_retour", "État retour"),
             ("caution", "Caution restituée"),
             ("prolonge", "Prolongé"),
-            ("objets", "Objets"),
         )
+        cols_per_row = 5
         for idx, (key, label) in enumerate(fields):
-            row = idx // 4
-            col = idx % 4
+            row = idx // cols_per_row
+            col = idx % cols_per_row
             detail_grid.columnconfigure(col, weight=1)
             cell = tk.Frame(detail_grid, bg=COLORS["surface"])
             cell.grid(
                 row=row,
                 column=col,
                 sticky="w",
-                padx=(0, 20 if col < 3 else 0),
+                padx=(0, 20 if col < cols_per_row - 1 else 0),
                 pady=(0, 8 if row == 0 else 0),
             )
             tk.Label(
@@ -1154,7 +1159,7 @@ class EmpruntsScreen(ttk.Frame):
                 bg=COLORS["surface"],
                 fg=COLORS["text"],
                 font=("TkDefaultFont", 10),
-                wraplength=240,
+                wraplength=220,
                 justify="left",
             ).pack(anchor="w", pady=(1, 0))
 
@@ -1219,11 +1224,12 @@ class EmpruntsScreen(ttk.Frame):
         if available > base_total:
             extra = available - base_total
             weights = {
-                "objets": 0.34,
-                "membre": 0.26,
-                "benevole": 0.22,
-                "etat_retour": 0.10,
-                "id_emprunt": 0.08,
+                "objets": 0.32,
+                "membre": 0.24,
+                "benevole": 0.20,
+                "caution_estimee": 0.08,
+                "etat_retour": 0.09,
+                "id_emprunt": 0.07,
             }
             for key, _title, base_w in self.COLUMNS:
                 add = int(extra * weights.get(key, 0.0))
@@ -1276,21 +1282,35 @@ class EmpruntsScreen(ttk.Frame):
 
         cat_cautions: dict[str, int] = {}
         cat_svc = self._categorie_service
-        if cat_svc is not None and callable(
-            getattr(cat_svc, "list_categories", None)
-        ):
-            try:
-                for cat in cat_svc.list_categories() or []:
-                    cid = _read_field(cat, "id_categorie_valeur", "id").strip().upper()
-                    montant = _read_attr(cat, "caution", "montant_caution", "montant")
-                    if (
-                        cid
-                        and isinstance(montant, (int, float))
-                        and not isinstance(montant, bool)
-                    ):
-                        cat_cautions[cid] = max(0, int(montant))
-            except Exception:
-                pass
+        if cat_svc is not None:
+            for method_name in ("list_categories", "lister", "list_all", "get_all"):
+                fn = getattr(cat_svc, method_name, None)
+                if callable(fn):
+                    try:
+                        rows = list(fn() or [])
+                        for cat in rows:
+                            montant = _read_attr(
+                                cat, "caution", "montant_caution", "montant"
+                            )
+                            if not (
+                                isinstance(montant, (int, float))
+                                and not isinstance(montant, bool)
+                            ):
+                                continue
+                            val = max(0, int(montant))
+                            for key in (
+                                "id_categorie_valeur",
+                                "id_categorie",
+                                "id",
+                                "code",
+                                "nom",
+                            ):
+                                cid = _read_field(cat, key).strip().upper()
+                                if cid:
+                                    cat_cautions[cid] = val
+                        break
+                    except Exception:
+                        pass
 
         objet_svc = self._objet_service
         if objet_svc is not None and callable(getattr(objet_svc, "list_objets", None)):
@@ -1302,12 +1322,24 @@ class EmpruntsScreen(ttk.Frame):
                     nom = _read_field(row, "nom", "titre", "libelle")
                     if nom:
                         objet_labels[oid] = nom
+                    direct_caution = _read_attr(
+                        row, "caution_categorie", "montant_caution", "caution"
+                    )
+                    if (
+                        isinstance(direct_caution, (int, float))
+                        and not isinstance(direct_caution, bool)
+                        and direct_caution > 0
+                    ):
+                        objet_cautions[oid] = int(direct_caution)
+                        continue
                     cid = (
                         _read_field(
                             row,
                             "id_categorie_valeur",
                             "categorie_valeur_id",
                             "id_categorie",
+                            "categorie_valeur",
+                            "categorie",
                         )
                         .strip()
                         .upper()
@@ -1371,6 +1403,11 @@ class EmpruntsScreen(ttk.Frame):
     def _get_facture_service(self) -> Any:
         existing = getattr(self.services, "facture_service", None)
         if existing is not None and callable(getattr(existing, "generer_facture", None)):
+            if (
+                getattr(existing, "_categorie_source", None) is None
+                and self._categorie_service is not None
+            ):
+                existing._categorie_source = self._categorie_service
             return existing
         if FactureEmpruntService is None:
             return None
@@ -1379,7 +1416,60 @@ class EmpruntsScreen(ttk.Frame):
             objet_source=self._objet_service,
             user_source=self._user_service
             or getattr(self.services, "auth_service", None),
+            categorie_source=self._categorie_service,
         )
+
+    def _build_invoice_payload(self, item: dict[str, Any]) -> dict[str, Any]:
+        raw_obj = item.get("_obj", item) if isinstance(item, dict) else item
+        if isinstance(raw_obj, dict):
+            base = dict(raw_obj)
+        else:
+            base = {}
+            for attr in (
+                "id_emprunt",
+                "id",
+                "statut",
+                "status_emprunt",
+                "id_membre",
+                "id_benevole",
+                "ids_objets",
+                "date_debut",
+                "date_prevu_retour",
+                "date_retour",
+                "etat_retour",
+                "a_ete_prolonge",
+                "caution_restituer",
+                "caution_restituee",
+            ):
+                val = _read_attr(item, attr)
+                if val is not None:
+                    base[attr] = val
+
+        if isinstance(item, dict):
+            for k, v in item.items():
+                if k != "_obj":
+                    base.setdefault(k, v)
+
+        ids = _read_ids_objets(item)
+        objets_cautions: dict[str, int] = {}
+        total_estime = 0
+        for oid in ids:
+            key = oid.upper()
+            montant = int(self._objet_cautions.get(key, 0))
+            objets_cautions[key] = montant
+            total_estime += montant
+
+        base["objets_cautions"] = objets_cautions
+        base["caution_estimee"] = total_estime
+        base["caution_totale_estimee"] = total_estime
+
+        caution_rest = _read_attr(item, "caution_restituer", "caution_restituee")
+        if caution_rest is not None and caution_rest != "":
+            try:
+                base["caution_restituee"] = int(caution_rest)
+            except (ValueError, TypeError):
+                pass
+        return base
 
     def _load_choices(self) -> tuple[list[str], list[str]]:
         membre_choices: list[str] = []
@@ -1486,6 +1576,7 @@ class EmpruntsScreen(ttk.Frame):
             tag = "even" if index % 2 else "odd"
             statut_code = self._statut_emprunt(item)
             prolonge = _read_bool(item, "a_ete_prolonge")
+            caution_estimee_txt = _format_caution_eur(self._compute_caution_max(item))
             self.tree.insert(
                 "",
                 "end",
@@ -1497,6 +1588,7 @@ class EmpruntsScreen(ttk.Frame):
                     self._statut_label(statut_code),
                     self._membre_label(item),
                     self._objets_label(item),
+                    caution_estimee_txt,
                     _read_field(item, "date_debut") or "—",
                     _read_field(item, "date_prevu_retour") or "—",
                     _read_field(item, "date_retour") or "—",
@@ -1542,6 +1634,7 @@ class EmpruntsScreen(ttk.Frame):
         membre_txt = self._membre_label(item)
         benevole_txt = self._benevole_label(item)
         objets_txt = self._objets_label(item)
+        caution_estimee_txt = _format_caution_eur(self._compute_caution_max(item))
         caution_txt = _format_caution_restituer(item)
         debut = _read_field(item, "date_debut") or "—"
         prevu = _read_field(item, "date_prevu_retour") or "—"
@@ -1567,12 +1660,13 @@ class EmpruntsScreen(ttk.Frame):
 
         self._detail_vars["membre"].set(membre_txt)
         self._detail_vars["benevole"].set(benevole_txt)
+        self._detail_vars["objets"].set(objets_txt)
+        self._detail_vars["caution_estimee"].set(caution_estimee_txt)
         self._detail_vars["periode"].set(f"{debut} -> {prevu}")
         self._detail_vars["retour"].set(retour)
         self._detail_vars["etat_retour"].set(etat_retour)
         self._detail_vars["caution"].set(caution_txt)
         self._detail_vars["prolonge"].set(prolonge_txt)
-        self._detail_vars["objets"].set(objets_txt)
 
     def _on_tree_select(self, _event: tk.Event[tk.Misc]) -> None:
         sel = self.tree.selection()
@@ -1639,8 +1733,9 @@ class EmpruntsScreen(ttk.Frame):
         if facture_service is None:
             self._set_feedback("err", "Service de facturation indisponible.")
             return
+        payload = self._build_invoice_payload(self._selected)
         try:
-            texte = facture_service.generer_facture(self._selected)
+            texte = facture_service.generer_facture(payload)
         except Exception as exc:
             self._set_feedback("err", f"Erreur génération facture : {exc}")
             return
@@ -1665,6 +1760,7 @@ class EmpruntsScreen(ttk.Frame):
         for index, item in enumerate(self._filtered):
             statut_code = self._statut_emprunt(item)
             prolonge = _read_bool(item, "a_ete_prolonge")
+            caution_estimee_txt = _format_caution_eur(self._compute_caution_max(item))
             rows.append(
                 [
                     str(index + 1),
@@ -1672,6 +1768,7 @@ class EmpruntsScreen(ttk.Frame):
                     self._statut_label(statut_code),
                     self._membre_label(item),
                     self._objets_label(item),
+                    caution_estimee_txt,
                     _read_field(item, "date_debut") or "—",
                     _read_field(item, "date_prevu_retour") or "—",
                     _read_field(item, "date_retour") or "—",
@@ -1704,17 +1801,18 @@ class EmpruntsScreen(ttk.Frame):
         headers, rows = self._collect_displayed_rows()
         ratios = (
             0.035,  # N°
-            0.075,  # ID
-            0.075,  # Statut
-            0.120,  # Membre
-            0.175,  # Objets
-            0.075,  # Début
-            0.080,  # Retour prévu
-            0.075,  # Retour réel
-            0.075,  # État retour
-            0.085,  # Caution restituée
-            0.060,  # Prolongé
-            0.080,  # Bénévole
+            0.070,  # ID
+            0.070,  # Statut
+            0.115,  # Membre
+            0.160,  # Objets
+            0.065,  # Caution
+            0.070,  # Début
+            0.075,  # Retour prévu
+            0.070,  # Retour réel
+            0.070,  # État retour
+            0.080,  # Caution restituée
+            0.055,  # Prolongé
+            0.075,  # Bénévole
         )
         try:
             engine = export_table_pdf(
