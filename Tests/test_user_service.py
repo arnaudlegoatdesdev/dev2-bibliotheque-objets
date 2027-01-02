@@ -11,6 +11,7 @@ from Exceptions.application_exceptions import (
     UserNotFoundException,
     ValidationException,
 )
+from Exceptions import application_exceptions as exc
 from Models.Administrateur import Administrateur
 from Models.Benevole import Benevole
 from Models.User import User
@@ -257,3 +258,145 @@ class TestUserAndPasswordService(unittest.TestCase):
                 self.user_svc, self.repo, email="admin@gmail.com", password="1234"
             )
         self.assertEqual(len(self.repo.list_users()), 1)
+
+    # ----- Cas ajoutes : create_user -----
+
+    def _creer(self, **modifs):
+        donnees = {
+            "nom": "Dupont",
+            "prenom": "Jean",
+            "date_naissance": "1998-03-12",
+            "email": "jean@mail.be",
+            "password": "Secret123!",
+            "telephone": "0470112233",
+        }
+        donnees.update(modifs)
+        return self.user_svc.create_user(**donnees)
+
+    def test_tc_usr_12_create_user_profil_et_valeurs_par_defaut(self) -> None:
+        out = self._creer(email="Jean.Dupont@Mail.BE")
+        stocke = self.repo._users[out["user"]["id_user"]]
+        self.assertEqual(stocke.email, "jean.dupont@mail.be")
+        self.assertEqual(stocke.statut, StatutUser.ACTIF)
+        self.assertIsNone(stocke.image)
+        self.assertNotIn("password", out["user"])
+        self.assertNotIn("password_hash", out["user"])
+
+    def test_tc_usr_13_create_user_image_fournie(self) -> None:
+        out = self._creer(image="img/jean.png")
+        stocke = self.repo._users[out["user"]["id_user"]]
+        self.assertEqual(stocke.image, "img/jean.png")
+
+    def test_tc_usr_14_create_user_matricule_selon_role(self) -> None:
+        for i, role in enumerate((RoleUser.BENEVOLE, RoleUser.ADMINISTRATEUR)):
+            with self.subTest(role=role):
+                out = self._creer(email=f"role{i}@mail.be", role=role)
+                stocke = self.repo._users[out["user"]["id_user"]]
+                self.assertTrue(stocke.matricule)
+
+    def test_tc_usr_15_create_user_donnees_invalides(self) -> None:
+        cas = [
+            {"nom": ""},
+            {"prenom": ""},
+            {"date_naissance": "pas-une-date"},
+            {"email": "lucas.gmail.com"},
+            {"telephone": "abc123"},
+        ]
+        for modifs in cas:
+            with self.subTest(**modifs):
+                with self.assertRaises(ValidationException):
+                    self._creer(**modifs)
+                self.assertEqual(self.repo.list_users(), [])
+
+    def test_tc_usr_16_create_user_mot_de_passe_refuse(self) -> None:
+        with self.assertRaises(InvalidPasswordException):
+            self._creer(password="123")
+        self.assertEqual(self.repo.list_users(), [])
+
+    def test_tc_usr_17_create_user_doublon_casse_differente(self) -> None:
+        self._creer()
+        with self.assertRaises(UserAlreadyExistsException):
+            self._creer(email="JEAN@MAIL.BE")
+        self.assertEqual(len(self.repo.list_users()), 1)
+
+    def test_tc_usr_18_create_user_erreurs_de_stockage(self) -> None:
+        for erreur in ("StorageException", "JsonFormatException"):
+            with self.subTest(erreur=erreur):
+                type_erreur = getattr(exc, erreur)
+                with patch.object(self.repo, "add", side_effect=type_erreur("panne")):
+                    with self.assertRaises(type_erreur):
+                        self._creer()
+                self.assertEqual(self.repo.list_users(), [])
+
+    # ----- Cas ajoutes : admin_reset_password -----
+
+    def _preparer_reset(self):
+        """Admin connecte avec le vrai AuthService, et un utilisateur cible."""
+        admin = Administrateur(
+            "ADM-2026-0001", "U-ADM", "Admin", "Root", date(1990, 1, 1),
+            "admin@mail.be", "hash::Admin123!", "0470000000", "a.png",
+        )
+        self.repo.add(admin)
+        cible = self._creer(password="Ancien123!")["user"]["id_user"]
+        auth = AuthService(self.repo, password_hasher=self.hasher)
+        session = auth.login("admin@mail.be", "Admin123!")["session_id"]
+        service = PasswordService(self.repo, self.hasher, auth)
+        return admin, cible, auth, session, service
+
+    def _verifier_inchange(self, cible) -> None:
+        self.assertEqual(self.repo._users[cible].password, "hash::Ancien123!")
+
+    def test_tc_usr_19_admin_reset_password_ok(self) -> None:
+        _, cible, auth, session, service = self._preparer_reset()
+        res = service.admin_reset_password(session, cible, "Reset789!")
+        self.assertTrue(res["success"])
+        self.assertEqual(res["message"], "Mot de passe réinitialisé avec succès.")
+        self.assertEqual(res["id_user"], cible)
+        self.assertTrue(res["update_at"])
+        self.assertEqual(self.repo._users[cible].password, "hash::Reset789!")
+        with self.assertRaises(AuthenticationException):
+            auth.login("jean@mail.be", "Ancien123!")
+        self.assertTrue(auth.login("jean@mail.be", "Reset789!")["authenticated"])
+
+    def test_tc_usr_20_admin_reset_service_auth_absent(self) -> None:
+        _, cible, _, session, service = self._preparer_reset()
+        service._auth_service = None
+        with self.assertRaises(AuthenticationException):
+            service.admin_reset_password(session, cible, "Reset789!")
+        self._verifier_inchange(cible)
+
+    def test_tc_usr_21_admin_reset_session_inconnue(self) -> None:
+        _, cible, _, _, service = self._preparer_reset()
+        with self.assertRaises(AuthenticationException):
+            service.admin_reset_password("session-inconnue", cible, "Reset789!")
+        self._verifier_inchange(cible)
+
+    def test_tc_usr_22_admin_reset_admin_inactif(self) -> None:
+        admin, cible, _, session, service = self._preparer_reset()
+        admin.statut = StatutUser.INACTIF
+        with self.assertRaises(AuthenticationException):
+            service.admin_reset_password(session, cible, "Reset789!")
+        self._verifier_inchange(cible)
+
+
+
+    def test_tc_usr_24_admin_reset_cible_vide_ou_inconnue(self) -> None:
+        _, cible, _, session, service = self._preparer_reset()
+        for valeur, attendu in (("", ValidationException), ("INCONNU", UserNotFoundException)):
+            with self.subTest(cible=valeur):
+                with self.assertRaises(attendu):
+                    service.admin_reset_password(session, valeur, "Reset789!")
+                self._verifier_inchange(cible)
+
+    def test_tc_usr_25_admin_reset_mot_de_passe_faible(self) -> None:
+        _, cible, _, session, service = self._preparer_reset()
+        with self.assertRaises(InvalidPasswordException):
+            service.admin_reset_password(session, cible, "123")
+        self._verifier_inchange(cible)
+
+    def test_tc_usr_26_admin_reset_echec_mise_a_jour(self) -> None:
+        _, cible, _, session, service = self._preparer_reset()
+        panne = exc.StorageException("panne")
+        with patch.object(self.repo, "update", side_effect=panne):
+            with self.assertRaises(exc.StorageException):
+                service.admin_reset_password(session, cible, "Reset789!")
