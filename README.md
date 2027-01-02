@@ -11,6 +11,4 @@ Cahier des charges pour La Remise, bibliothèque d’objets à Etterbeek.
 
 ## Utilisation de l’IA
 
-L’IA a été partiellement utilisée comme aide à la rédaction, notamment pour la reformulation, la correction et la mise au format Markdown.
-
-Modèles utilisés : GPT 6, GPT 6.1 et Gemini.
+[ici](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges#utilisation-de-lia)
