@@ -1,6 +1,14 @@
-# Cahier des charges - Bibliothèque d'objets
+## Utilisation de l’IA
 
-Ce document présente les besoins du produit final et la proposition de première livraison. Le MVP est limité à des versions simplifiées de F-03 et F-08, décrites en section 3.1. Les autres fonctionnalités sont prévues pour des incréments ultérieurs et ne font pas partie de la démonstration du MVP. Le nouveau périmètre reste à faire valider par la cliente et l’enseignante.
+L’IA a été partiellement utilisée comme aide à la rédaction, notamment pour la reformulation, la correction (donc nottament la cohérence par rapport aux consignes) et la mise au format Markdown.
+
+Modèles utilisés : GPT 6, GPT 6.1, Gemini hydrogen et plus récemment GPT 6.3.
+
+## Conversation avec le client
+
+https://oui.ephec.be/channels/cb35a9b0-86bd-4562-aed3-fab8e54a8994
+
+# Cahier des charges - Bibliothèque d'objets
 
 ## Informations sur le document
 
@@ -10,13 +18,16 @@ Ce document présente les besoins du produit final et la proposition de premièr
     Groupe 2TL1-6
 ### Validation du projet par le client
 
-Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une proposition à valider.
+La validation du cahier des charges par la cliente reste à confirmer.
 
 ### Historique des versions
-| Version | Date       | Modification                                                                                          |
-|:--------|:-----------|:------------------------------------------------------------------------------------------------------|
-| v0.1    |            | Version initiale                                                                                      |
-| v0.2    | 29/10/2026 | Restauration de la section 2.5 et harmonisation du MVP limité à F-03 et F-08 ; proposition à valider. |
+| Version | Date | Modification |
+|:--------|:-----|:-------------|
+| [v0.1](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges/731af556906ae6f4731332398fbece118d9f7518) | 18/10/2026 | Version initiale publiée sur le Wiki. |
+| [v0.2](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges/0231829b88d1786e891d9b6840880a145f1b893f) | 29/10/2026 | Restauration de la section 2.5 et réduction du MVP aux versions limitées de F-03 et F-08. Périmètre reporté dans le Wiki le 04/11/2026. |
+| [v0.3](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Cahier-des-charges/61055554b4dab89155d6447d0a571041d7eaff44) | 28/11/2026 | Ajout de la déclaration d’usage de l’IA et du lien vers la conversation client. Précisions sur la réservation du matériel de fête après la démonstration du 26/11/2026. [Compte rendu](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Compte-rendu-de-la-d%C3%A9monstration). |
+| v0.4 | 28/12/2026 | Précisions sur la consultation du catalogue par les membres et le suivi des entretiens. Simplification des exigences non fonctionnelles, ajout de critères d’acceptation et mise à jour des échanges client, de la déclaration d’usage de l’IA, des échéances et des questions ouvertes. |
+
 ## Convention d'identification
 | Element                    | Format  | Exemple |
 |:---------------------------|:--------|:--------|
@@ -36,9 +47,7 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 5. Budget
 6. Livrables et Planning
 7. Validation du projet
-8. Maintenance
-9. Questions ouvertes
-10. Glossaire
+8. Questions ouvertes
 
 ## 1. Contexte
 
@@ -46,9 +55,9 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 
 - La Remise est une bibliothèque d'objets située à Etterbeek. Elle permet à ses membres d'emprunter des objets spécifiques du quotidien plutôt que de devoir les acheter. Son catalogue compte environ 350 objets répartis en 12 catégories, telles que bricolage, jardin, cuisine et plus.
 
-- Notre cliente pour ce projet est Nadia Pereira, cofondatrice bénévole de la Remise. La bibliothèque fonctionne avec une équipe de six bénévoles qui travaillent au même niveau et qui assurent les permanences. Ils accueillent les membres, ajoutent et modifient les fiches du catalogue et enregistrent les emprunts et les retours.
+- Notre cliente pour ce projet est Nadia Pereira, cofondatrice bénévole de la Remise. La bibliothèque fonctionne avec une équipe de six bénévoles qui travaillent au même niveau et qui s'assureront des permanences. Ils accueillent les membres, ajoutent et modifient les fiches du catalogue et enregistrent les emprunts et les retours.
 
-- La Remise compte environ 120 membres qui paient un abonnement annuel. Deux formules d’abonnement sont proposées : une formule plein tarif et une à tarif réduit. Il faut noter que le contact humain est très important selon notre cliente, les échanges avec les membres et les conseils d’utilisation des objets doivent être conservés.
+- La Remise compte environ 120 membres qui paient un abonnement annuel. Deux formules d'abonnements sont présents, une formule plein tarif et une à tarif réduit. Il faut noter que le contact humain est très important selon notre cliente, les discussions entre membres et les réunions sont à conserver et ne doivent pas être digitalisées.
 
 ### 1.2. Présentation du projet
 
@@ -62,7 +71,7 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 
 - Centraliser le catalogue, les membres, les emprunts et les réservations dans une seule application afin que les bénévoles n'aient plus à utiliser Airtable et le tableur externe de manière fastidieuse.
 
-- Permettre aux bénévoles de connaitre la disponibilité et l'état d'un objet avant de le prêter, afin d'éviter de proposer un objet déjà emprunté, en réparation ou réservé pour la période concernée.
+- Permettre aux bénévoles de connaitre la disponibilité et l'état d'un objet avant de le prêter, afin d'éviter de proposer un objet déjà emprunté en réparation ou réservé.
 
 - Faciliter le contrôle des objets au retour, notamment grâce à la liste des pièces de certains kits, pour repérer les dégâts et les éléments manquants avant l'emprunt suivant.
 
@@ -72,7 +81,7 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 
 ### 2.1. Vue d'ensemble du produit et de son environnement
 
-- L'application servira d'outil de gestion aux bénévoles pendant les permanences. Elle remplacera Airtable pour le catalogue et le tableur utilisé pour les emprunts, les retours et les réservations.
+- L'application servira d'outil de gestion aux bénévoles pendants les permanences. Elle remplacera Airtable pour le catalogue et le tableur utilisé pour les emprunts, les retours et les réservations.
 
 - Elle sera principalement utilisée sur l'ordinateur portable du local, qui dispose d'une connexion internet fonctionnant généralement bien.
 
@@ -82,7 +91,7 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 
 - **Bénévoles de permanence** : les six bénévoles sont les principaux utilisateurs de l'application. Ils gèrent le catalogue, les membres, les réservations, les emprunts et les retours, ainsi que l'état des objets et les cautions. Ils disposent des mêmes accès. N'ayant pas de connaissances techniques particulières, ils ont besoin d'un outil simple à utiliser pendant les permanences.
 
-- **Membres** : la bibliothèque compte environ 120 membres disposant d'un abonnement annuel. La cliente souhaite qu'ils puissent consulter le catalogue pendant les permanences. Les opérations de gestion restent effectuées par les bénévoles. La consultation à distance et la réservation autonome sont évoquées comme des possibilités, mais la cliente n’a pas encore tranché.
+- **Membres** : la bibliothèque compte environ 120 membres disposant d'un abonnement annuel. La cliente souhaite qu'ils puissent consulter le catalogue pendant les permanences. Les opérations de gestion restent effectuées par les bénévoles. La consultation à distance et la reservation autonome par les membres est évoquée comme une possibilitée, mais la cliente n'est pas encore décidé.
 
 ### 2.3. Périmètre
 
@@ -98,13 +107,13 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 
 - **RM-01** : L’abonnement est annuel. La formule pleine coûte 30 € et permet d’emprunter trois objets simultanément. Le tarif réduit coûte 10 € et permet d’en emprunter deux simultanément.
 
-- **RM-02** : Un emprunt dure une semaine. Il peut être prolongé une seule fois, pour une semaine supplémentaire, si l’objet n’est pas réservé par un autre membre.
+- **RM-02** : En règle générale, un emprunt dure une semaine. Il peut être prolongé une seule fois, pour une semaine supplémentaire, si l’objet n’est pas réservé par un autre membre. Pour le matériel de fête réservé pour le week-end, le retrait a lieu le samedi et le retour est prévu le mercredi suivant.
 
-- **RM-03** : Les réservations sont gratuites et concernent une permanence précise. Un objet déjà emprunté peut être réservé pour la prochaine permanence.
+- **RM-03** : Les réservations sont gratuites et concernent une permanence précise. Un objet déjà emprunté peut être réservé pour la prochaine permanence. Le matériel de fête, comme les tonnelles et les tables pliantes, peut être réservé jusqu’à trois mois avant le samedi prévu pour le retrait.
 
 - **RM-04** : Si le membre ne vient pas chercher l’objet réservé, la réservation expire à la fin de la permanence concernée, sans frais.
 
-- **RM-05** : Un membre ayant un objet en retard ne peut plus effectuer de nouveaux emprunts tant que l’objet n’est pas rendu. Aucune amende n’est appliquée pour les retards.
+- **RM-05** : Un membre ayant un objet en retard ne peut plus effectuer de nouvel emprunt tant que l’objet n’est pas rendu. Aucune amende n’est appliquée pour les retards.
 
 - **RM-06** : Au troisième retard dans l’année, un bénévole appelle le membre pour lui rappeler la charte.
 
@@ -117,8 +126,6 @@ Statut : à confirmer avec la cliente. Le périmètre réduit du MVP est une pro
 - **RM-10** : La caution est payée en liquide à l’emprunt et restituée en liquide au retour. Si l’objet est abîmé ou si des pièces manquent, le bénévole peut en retenir une partie en indiquant une justification.
 
 ### 2.5. Données
-
-Le référentiel ci-dessous décrit les données du produit final. Pour le MVP, seules D-01 (membres fictifs préchargés), D-03 (objets fictifs préchargés) et D-08 (emprunts et retours de démonstration) sont utilisées. Le chargement du jeu de démonstration ne constitue pas l’importation des données réelles prévue en F-10.
 
 - **D-01** Membre : identifiant unique, nom, prénom, adresse, téléphone et e-mail. Les abonnements (D-06), réservations (D-07) et emprunts (D-08) sont associés au membre concerné.
   - Volume : environ 120 membres.
@@ -134,6 +141,7 @@ Le référentiel ci-dessous décrit les données du produit final. Pour le MVP, 
 
 - **D-03** Objet : identifiant unique par exemplaire physique, nom, catégorie (D-04), photo, état, disponibilité, catégorie de valeur et liste des pièces attendues pour les kits. Les modifications des fiches sont tracées avec leur auteur, leur date et les informations modifiées.
   - Compléments prévus dans F-03 : description, marque et modèle, à valider avec la cliente.
+  - Pour chaque entretien, la fiche de l’exemplaire conserve la date, le bénévole, l’intervention effectuée et l’état constaté après l’intervention.
   - Volume : environ 350 objets.
   - Origine : reprise du catalogue Airtable au démarrage (F-10), puis saisie par les bénévoles.
   - Conservation : la durée de conservation des fiches après le retrait d’un objet reste à définir.
@@ -157,7 +165,7 @@ Le référentiel ci-dessous décrit les données du produit final. Pour le MVP, 
   - Conservation : à définir avec la cliente.
   - Opérations : enregistrer, consulter et mettre à jour un abonnement par un bénévole (F-06). Les modalités de suspension restent à préciser.
 
-- **D-07** Réservation : membre concerné (D-01), exemplaire réservé (D-03), date d’enregistrement, permanence prévue pour le retrait et statut de la réservation. La permanence concernée doit être identifiable par sa date et ses horaires.
+- **D-07** Réservation : membre concerné (D-01), exemplaire réservé (D-03), date d’enregistrement, permanence prévue pour le retrait, date de retour prévue et statut de la réservation. La permanence concernée doit être identifiable par sa date et ses horaires.
   - Volume : nombre de réservations non précisé par la cliente.
   - Origine : actuellement dans le tableur séparé ; les nouvelles réservations seront enregistrées par les bénévoles. Les modalités de reprise des réservations existantes restent à préciser.
   - Conservation : à définir avec la cliente.
@@ -204,24 +212,22 @@ Pour le système de gestion d'une bibliothèque d'objets, les exigences fonction
 
 #### Vue d'ensemble des fonctionnalités
 
-Les priorités ci-dessous concernent le produit final. La colonne « Livraison prévue » distingue les fonctionnalités retenues pour la première démonstration.
-
-| ID       | Fonctionnalité                                                 | Acteur(s)               | Priorité proposée | Livraison prévue         |
-|----------|----------------------------------------------------------------|-------------------------|-------------------|--------------------------|
-| **F-01** | Gérer les membres                                              | Bénévole                | Indispensable     | Après le MVP             |
-| **F-02** | Gérer les comptes utilisateurs                                 | Administrateur          | Indispensable     | Après le MVP             |
-| **F-03** | Gérer le catalogue des objets                                  | Bénévole, Système       | Indispensable     | MVP : version limitée    |
-| **F-04** | Gérer les types d'objets                                       | Bénévole                | Indispensable     | Après le MVP             |
-| **F-05** | Gérer les formules d'abonnement                                | Bénévole                | Indispensable     | Après le MVP             |
-| **F-06** | Gérer les abonnements des membres                              | Bénévole                | Indispensable     | Après le MVP             |
-| **F-07** | Gérer les réservations d'objets                                | Bénévole                | Indispensable     | Après le MVP             |
-| **F-08** | Gérer les emprunts et les retours                              | Bénévole                | Indispensable     | MVP : version limitée    |
-| **F-09** | Gérer les sauvegardes et la restauration des données           | Administrateur, Système | Indispensable     | Après le MVP             |
-| **F-10** | Initialiser le système à partir des données existantes         | Administrateur          | Indispensable     | Après le MVP             |
-| **F-11** | Envoyer les notifications relatives aux abonnements par e-mail | Bénévole, Système       | Souhaitable       | Après le MVP ; à valider |
-| **F-12** | Envoyer les confirmations de réservation par e-mail            | Bénévole, Système       | Souhaitable       | Après le MVP ; à valider |
-| **F-13** | Envoyer les reçus d'emprunt par e-mail                         | Bénévole, Système       | Souhaitable       | Après le MVP ; à valider |
-| **F-14** | Envoyer des rappels par e-mail de retour des objets empruntés  | Bénévole, Système       | Souhaitable       | Après le MVP ; à valider |
+| ID       | Fonctionnalité                                                 | Acteur(s)               | Priorité      | 
+|----------|----------------------------------------------------------------|-------------------------|---------------| 
+| **F-01** | Gérer les membres                                              | Bénévole                | Indispensable | 
+| **F-02** | Gérer les comptes utilisateurs                                 | Administrateur          | Indispensable | 
+| **F-03** | Consulter et gérer le catalogue, suivre les entretiens | Bénévole, Membre (consultation), Système | Indispensable |
+| **F-04** | Gérer les types d'objets                                       | Bénévole                | Indispensable | 
+| **F-05** | Gérer les formules d'abonnement                                | Bénévole                | Indispensable | 
+| **F-06** | Gérer les abonnements des membres                              | Bénévole                | Indispensable | 
+| **F-07** | Gérer les réservations d'objets                                | Bénévole                | Indispensable | 
+| **F-08** | Gérer les emprunts et les retours                              | Bénévole                | Indispensable | 
+| **F-09** | Gérer les sauvegardes et la restauration des données           | Administrateur, Système | Indispensable | 
+| **F-10** | Initialiser le système à partir des données existantes         | Administrateur | Indispensable |
+| **F-11** | Envoyer les notifications relatives aux abonnements par e-mail | Bénévole, Système       | Souhaitable   | 
+| **F-12** | Envoyer les confirmations de réservation par e-mail            | Bénévole, Système       | Souhaitable   | 
+| **F-13** | Envoyer les reçus d'emprunt par e-mail                         | Bénévole, Système       | Souhaitable   | 
+| **F-14** | Envoyer des rappels par e-mail de retour des objets empruntés  | Bénévole, Système       | Souhaitable   | 
 
 #### Vue d'ensemble du MVP
 
@@ -257,19 +263,6 @@ La démonstration utilise un seul poste local, des membres fictifs autorisés à
 
 Aucune création ou modification des fiches de membres ou d’objets, authentification, gestion des abonnements, contrôle de quota ou de retard, prolongation, réservation, caution, impression, importation Airtable/Excel ou sauvegarde administrable n’est incluse dans le MVP. Ces fonctions et contrôles restent prévus pour la suite ; les règles métier du produit final ne sont pas modifiées.
 
-#### Critères d’acceptation du MVP
-
-| Scénario de démonstration                                                   | Résultat attendu                                                                                                                                               | Exigences concernées                                                             |
-|-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| Ouvrir le catalogue préchargé.                                              | Chaque exemplaire apparaît avec son identifiant, son nom, son état physique et sa disponibilité.                                                               | EF-03.6 ; partie de EF-03.9                                                      |
-| Rechercher un nom présent dans le jeu de démonstration, puis un nom absent. | Les objets correspondants sont affichés ; l’absence de résultat est signalée clairement.                                                                       | Partie de EF-03.10                                                               |
-| Prêter un objet disponible à un membre fictif existant.                     | Un emprunt est enregistré avec les bonnes références, la date de sortie et une échéance à une semaine ; l’objet devient emprunté sans changer d’état physique. | EF-08.1 ; EF-08.2 ; partie de EF-08.8 ; EF-03.6 ; partie durée initiale de RM-02 |
-| Tenter de prêter le même objet à un second membre avant son retour.         | Le prêt est refusé et aucun second emprunt n’est créé.                                                                                                         | Partie de EF-08.4                                                                |
-| Enregistrer un retour en état bon ou usure normale.                         | La date réelle et l’état sont enregistrés ; l’objet redevient disponible.                                                                                      | EF-08.6 ; EF-08.7 ; partie de EF-08.8                                            |
-| Enregistrer un retour endommagé ou incomplet, puis tenter un nouveau prêt.  | Le retour est enregistré ; l’objet reste indisponible et le nouveau prêt est refusé.                                                                           | EF-08.6 ; EF-08.7 ; parties de EF-08.4 et EF-08.8 ; RM-08                        |
-| Fermer puis rouvrir l’application après un emprunt ou un retour.            | Les opérations, leurs dates et les états des objets sont conservés.                                                                                            | EF-08.12 et engagement de persistance du MVP                                     |
-
-#### Détail des exigences fonctionnelles du produit final
 
 #### F-01 : Gérer les membres
 
@@ -327,6 +320,10 @@ Le bénévole peut enregistrer et gérer les objets physiques mis à disposition
 * **EF-03.10** : Le système permet de rechercher, trier et filtrer les objets selon des critères tels que le nom, le type, l'état physique ou la disponibilité.
 * **EF-03.11** : Le système met à jour la disponibilité d'un exemplaire en fonction des opérations de réservation, d'emprunt, de retour et de retrait du catalogue.
 * **EF-03.12** : Le bénévole peut associer à chaque objet une catégorie de valeur parmi les catégories A, B, C et D.
+* **EF-03.14** : Pendant les permanences, le membre peut consulter le catalogue, l’état et la disponibilité des exemplaires. Les modifications restent réservées aux bénévoles.
+  * *Critère d'acceptation* : Deux perceuses du même modèle sont au catalogue. Le membre voit que l’une est disponible et que l’autre est empruntée. Il ne peut modifier aucune des deux fiches.
+* **EF-03.15** : Le bénévole peut enregistrer un entretien sur la fiche d’un exemplaire et consulter les interventions précédentes. L’objet endommagé ou incomplet reste indisponible jusqu’à sa vérification (RM-08).
+  * *Critère d'acceptation* : Une perceuse est rendue avec un câble abîmé. Tant qu’elle est endommagée, tout nouvel emprunt est refusé. Après réparation, le bénévole enregistre le remplacement du câble, la date, son nom et le nouvel état. La perceuse peut de nouveau être prêtée si elle est en bon état et libre. L’intervention apparaît uniquement sur la fiche de cette perceuse.
 * **EF-03.13** : Le bénévole peut consulter la catégorie de valeur et en déduire le montant de la caution associé à chaque objet.
 
 > **Données impliquées** : D-03 (données des objets), D-04 (données des types d'objets), D-07 (données des réservations), D-08 (données des emprunts).
@@ -390,8 +387,8 @@ Les membres peuvent réserver les objets proposés par la bibliothèque, sous r�
 * **EF-07.2** : Le système associe chaque réservation à un membre, à un exemplaire et à une date de réservation.
 * **EF-07.3** : Le système vérifie que le membre remplit les conditions requises pour réserver un objet.
 * **EF-07.4** : Le système refuse une réservation si l'exemplaire ne peut pas être réservé, notamment s'il est retiré du catalogue ou indisponible selon les règles de gestion.
-  * *Critère d'acceptation* : Un exemplaire déjà emprunté ne peut pas être réservé si la bibliothèque n'autorise pas les réservations sur les objets empruntés.
-* **EF-07.5** : Le système empêche la création de réservations incompatibles pour un même exemplaire, conformément aux règles de disponibilité.
+  * *Critère d'acceptation* : Une perceuse empruntée aujourd’hui doit être rendue avant la prochaine permanence. Si elle est libre pour la période demandée, la réservation est acceptée. Si l’exemplaire a été retiré du catalogue, elle est refusée.
+* **EF-07.5** : Le système empêche la création de réservations incompatibles pour un même exemplaire, conformément aux règles de disponibilité. Pour le matériel de fête, il refuse la réservation si une autre réservation ou un emprunt occupe déjà le même exemplaire pendant tout ou partie de la période du samedi au mercredi suivant.
 * **EF-07.6** : Le bénévole peut consulter les informations relatives à ses réservations.
 * **EF-07.7** : Le bénévole peut consulter et imprimer la liste des réservations de l'ensemble des membres.
 * **EF-07.8** : Le bénévole peut modifier les informations d'une réservation, dans les limites des règles de gestion.
@@ -408,7 +405,7 @@ Les membres peuvent réserver les objets proposés par la bibliothèque, sous r�
 Le bénévole peut enregistrer les emprunts et les retours des objets physiques. Le système assure le suivi des dates, des membres concernés et de la disponibilité des exemplaires.
 
 * **EF-08.1** : Le bénévole peut enregistrer l'emprunt d'un exemplaire par un membre.
-* **EF-08.2** : Le système enregistre le membre concerné, l'exemplaire emprunté, la date d'emprunt et la date de retour prévue.
+* **EF-08.2** : Le système enregistre le membre concerné, l'exemplaire emprunté, la date d'emprunt et la date de retour prévue. Pour un emprunt issu d’une réservation de matériel de fête, il reprend la date de retour prévue dans la réservation (D-07).
 * **EF-08.3** : Le système vérifie que le membre dispose d'un abonnement valide lorsque celui-ci est requis pour emprunter un objet.
 * **EF-08.4** : Le système vérifie que l'exemplaire peut être emprunté avant d'enregistrer l'opération.
   * *Critère d'acceptation* : Un exemplaire déjà emprunté ou indisponible dans la période voulu par le membre, retiré du catalogue ou indisponible à cause de son état ne peut pas faire l'objet d'un nouvel emprunt.
@@ -443,13 +440,13 @@ L’administrateur peut déclencher une sauvegarde des données de la bibliothè
 - **EF-09.9** : Le système signale le résultat d’une sauvegarde ou d’une restauration et indique les éventuelles erreurs rencontrées.
 - **EF-09.10** : Le système conserve une trace des opérations de sauvegarde et de restauration, notamment leur date, leur résultat et l’utilisateur qui les a déclenchées.
 
-> **Données impliquées** : D-01 (données des membres), D-02 (comptes utilisateurs), D-03 (données des objets), D-04 (données des types d’objets), D-05 (données des formules d’abonnement), D-06 (données des abonnements), D-07 (données des réservations), D-08 (données des emprunts), D-09 (données des notifications), D-10 (données des reçus), D-11 (sauvegardes et traces de restauration).
+> **Données impliquées** : D-01 (données des membres), D-03 (données des objets), D-04 (données des types d’objets), D-05 (données des formules d’abonnement), D-06 (données des abonnements), D-07 (données des réservations), D-08 (données des emprunts), D-09 (données des notifications), D-10 (données des reçus).
 
 #### F-10 : Initialiser le système à partir des données existantes
 
 L’administrateur peut initialiser le système en important les données historiques de la bibliothèque actuellement stockées dans Airtable et dans un tableur. Le système permet de contrôler, de valider et d’intégrer ces données afin de démarrer l’utilisation de la nouvelle application sans devoir tout encoder manuellement.
 
-- **EF-10.1** : Le système permet à l’administrateur d’importer les données des membres depuis la source existante, dont l’emplacement et le format restent à confirmer avec la cliente.
+- **EF-10.1** : Le système permet à l’administrateur d’importer les données des membres depuis Airtable.
 - **EF-10.2** : Le système permet à l’administrateur d’importer les données du catalogue des objets depuis Airtable.
 - **EF-10.3** : Le système permet à l’administrateur d’importer les données historiques des emprunts depuis un tableur compatible avec le format retenu pour le projet.
 - **EF-10.4** : Le système permet d’associer les colonnes des fichiers ou des sources importées aux champs correspondants du nouveau système, selon un mapping défini.
@@ -464,7 +461,7 @@ L’administrateur peut initialiser le système en important les données histor
 - **EF-10.13** : Le système empêche qu’une même donnée soit importée plusieurs fois sans contrôle, notamment lors d’une nouvelle tentative d’importation.
 - **EF-10.14** : Avant l’importation initiale, le système permet de sauvegarder les données déjà présentes afin de pouvoir les récupérer en cas de problème.
 
-> **Données impliquées** : D-01 (données des membres), D-03 (données des objets), D-04 (données des types d’objets), D-06 (données des abonnements), D-07 (données des réservations), D-08 (données des emprunts), D-12 (rapports d’importation). Les sources et le périmètre de reprise des membres, abonnements et réservations restent à valider.
+> **Données impliquées** : D-01 (données des membres), D-03 (données des objets), D-04 (données des types d’objets), D-06 (données des abonnements), D-07 (données des réservations), D-08 (données des emprunts).
 
 #### Fonctionnalités secondaires (Post-MVP)
 
@@ -474,7 +471,7 @@ Le système informe automatiquement les membres lorsque leur abonnement approche
 
 * **EF-11.1** : Le système identifie périodiquement les abonnements dont la date d'expiration approche.
 * **EF-11.2** : Le système envoie une notification au membre concerné avant l'expiration de son abonnement.
-  * *Critère d'acceptation* : Si l’e-mail du membre n’est pas enregistrée dans le système, alors aucune notification ne lui sera envoyé.
+  * *Critère d'acceptation* : Si l’e-mail du membre n’est pas enregistré dans le système, alors aucun rnotification ne lui sera envoyé.
 * **EF-11.3** : La notification contient les informations essentielles de l'abonnement, notamment sa date d'expiration.
 * **EF-11.4** : Le système permet de définir le délai précédant l'expiration auquel la notification doit être envoyée.
 * **EF-11.5** : Le système évite d'envoyer plusieurs notifications identiques pour une même échéance, selon la fréquence définie.
@@ -527,10 +524,6 @@ Le système envoie automatiquement des rappels aux membres lorsque la date prév
 
 ### 3.2. Exigences non fonctionnelles
 
-Les exigences détaillées de cette section concernent le produit final. Pour le MVP local utilisant des données fictives, les engagements vérifiés sont la lisibilité de l’interface, les messages de succès ou d’erreur compréhensibles, le fonctionnement sur le poste de démonstration, le refus des doubles emprunts et la conservation des données après fermeture et réouverture.
-
-Les exigences liées aux comptes, aux mots de passe, aux rôles, aux cautions, aux sauvegardes administrables et à la disponibilité en exploitation seront appliquées lors des incréments qui introduiront ces fonctions. Les autres objectifs du produit final restent décrits ci-dessous et ne sont pas tous des engagements de la première démonstration.
-
 Les exigences ci-dessous sont des propositions déduites du contexte du projet. Elles ne sont pas encore des contraintes explicitement validées par Mme Pereira.
 
 #### Vue d’ensemble des exigences non fonctionnelles
@@ -541,139 +534,102 @@ Les exigences ci-dessous sont des propositions déduites du contexte du projet. 
 | **ENF-02** | Confidentialité et protection des données                      | Indispensable     |
 | **ENF-03** | Performance                                                    | Souhaitable       |
 | **ENF-04** | Fiabilité et intégrité des données                             | Indispensable     |
-| **ENF-05** | Disponibilité du système                                       | Souhaitable       |
 | **ENF-06** | Sauvegarde et récupération des données                         | Indispensable     |
 | **ENF-07** | Ergonomie et facilité d’utilisation                            | Indispensable     |
-| **ENF-08** | Compatibilité avec les environnements retenus                  | À confirmer       |
-| **ENF-09** | Maintenabilité et évolutivité                                  | Souhaitable       |
 | **ENF-10** | Traçabilité des opérations                                     | Indispensable     |
-| **ENF-11** | Expérience utilisateur et accessibilité de l'interface (UI/UX) | Souhaitable       |
+
+Les exigences conservées gardent leur numéro d’origine pour faciliter la comparaison avec la v0.3.
 
 #### ENF-01 — Sécurité et contrôle d’accès
 
-Le système doit protéger les données et empêcher les utilisateurs non autorisés d’accéder aux fonctionnalités ou aux informations qui ne leur sont pas destinées.
-
-- **ENF-01.1** : Le système doit exiger une authentification pour accéder aux fonctionnalités protégées.
-- **ENF-01.2** : Les mots de passe doivent être stockés sous une forme sécurisée, à l’aide d’un mécanisme de hachage adapté.
-- **ENF-01.3** : Le système doit appliquer les autorisations correspondant au rôle de chaque utilisateur.
-- **ENF-01.4** : Les sessions doivent expirer après une période d’inactivité définie, si cela est pertinent pour l’application.
+- **ENF-01.1** : Seul un utilisateur connecté peut ouvrir les écrans de gestion. La création de comptes est réservée à l’administrateur.
+  - *Critère d’acceptation* : Un bénévole connecté tente de créer un compte. L’opération est refusée et aucun compte n’est ajouté.
+- **ENF-01.2** : Les mots de passe sont stockés sous forme de hachage.
+  - *Critère d’acceptation* : Après création d’un compte de test, son mot de passe n’apparaît en clair ni dans les données enregistrées ni dans les journaux.
 
 #### ENF-02 — Confidentialité et protection des données
 
-- **ENF-02.1** : Le système doit limiter l’accès aux données personnelles aux utilisateurs qui en ont besoin dans le cadre de leurs fonctions.
-- **ENF-02.2** : Les données personnelles ne doivent pas être divulguées à des personnes non autorisées.
-- **ENF-02.3** : Les données doivent être conservées et supprimées conformément aux règles de conservation applicables.
+- **ENF-02.1** : La consultation du catalogue par un membre ne donne pas accès aux données personnelles des autres membres.
+  - *Critère d’acceptation* : Pour une perceuse déjà empruntée, le membre voit qu’elle est empruntée, sans voir le nom ni les coordonnées de l’emprunteur.
 
 #### ENF-03 — Performance
 
-- **ENF-03.1** : Le système doit afficher les résultats d’une recherche dans le catalogue en moins de 2 secondes dans des conditions normales d’utilisation.
-- **ENF-03.2** : Les opérations courantes — consultation d’un membre, enregistrement d’un emprunt ou d’un retour — doivent être exécutées en moins de 3 secondes dans des conditions normales d’utilisation.
+Sur l’ordinateur du local, avec un catalogue de 350 objets et 120 membres, un bénévole effectue les opérations suivantes.
+
+- **ENF-03.1** : Entre la validation d’une recherche par nom et l’affichage des résultats, il s’écoule moins de 2 secondes.
+- **ENF-03.2** : Entre la validation d’un emprunt ou d’un retour et l affichage de la confirmation, il s’écoule moins de 3 secondes. Le même délai s’applique a l’ouverture d’une fiche membre.
 
 #### ENF-04 — Fiabilité et intégrité des données
 
-- **ENF-04.1** : Le système doit garantir l’unicité des identifiants des membres, des comptes utilisateurs et des exemplaires physiques.
-- **ENF-04.2** : Une opération interrompue ne doit pas laisser les données dans un état incohérent.
-- **ENF-04.3** : Le système doit empêcher qu’un même exemplaire soit attribué à plusieurs emprunts simultanés incompatibles.
-- **ENF-04.4** : Les montants des cautions encaissées, restituées ou retenues doivent être enregistrés de manière cohérente et traçable.
-
-#### ENF-05 — Disponibilité du système
-
-- **ENF-05.1** : Le système doit être accessible pendant les heures d’ouverture de la bibliothèque, sous réserve des opérations de maintenance annoncées.
-- **ENF-05.2** : Les interruptions planifiées doivent être limitées et, si possible, communiquées à l’avance.
+- **ENF-04.1** : Deux exemplaires du même modèle gardent chacun leur identifiant, leur état et leur disponibilité après fermeture et réouverture de l’application.
+  - *Critère d’acceptation* : Deux perceuses identiques sont libres. Un bénévole prête la première puis relance l’application. Il retrouve les deux identifiants d’origine. Un seul prêt est en cours, la première perceuse est indisponible et la seconde reste libre.
 
 #### ENF-06 — Sauvegarde et récupération des données
 
-- **ENF-06.1** : Le système doit disposer d’un mécanisme de sauvegarde des données.
-- **ENF-06.2** : Les sauvegardes doivent permettre de restaurer les informations en cas de panne ou de perte de données.
-- **ENF-06.3** : La procédure de restauration doit être testée périodiquement.
+- **ENF-06.2** : La restauration doit rétablir les données telles qu’elles étaient au moment de la sauvegarde.
+  - *Critère d’acceptation* : Sur des données de test, l’administrateur fait une sauvegarde pendant qu’une perceuse est empruntée. Le bénévole enregistre son retour. Après restauration de la sauvegarde, on retrouve le même emprunt en cours, le même membre, la même échéance et la perceuse indisponible.
 
 #### ENF-07 — Ergonomie et facilité d’utilisation
 
-- **ENF-07.1** : L’interface doit être compréhensible par des bénévoles ne possédant pas nécessairement de compétences informatiques avancées.
-- **ENF-07.2** : Les champs obligatoires, les erreurs de saisie et les confirmations d’opération doivent être clairement signalés.
-- **ENF-07.3** : Les actions courantes, telles que rechercher un objet, enregistrer un emprunt ou confirmer un retour, doivent être accessibles avec un nombre raisonnable d’étapes.
-
-#### ENF-08 — Compatibilité
-
-- **ENF-08.1** : Le système étant un logiciel, il doit fonctionner sur les versions récentes des principaux systèmes d’exploitation retenus pour le projet.
-- **ENF-08.2** : L’interface doit rester utilisable sur les formats d’écran retenus, notamment les ordinateurs utilisés à la bibliothèque.
-
-#### ENF-09 — Maintenabilité et évolutivité
-
-- **ENF-09.1** : Le code source doit être organisé de manière modulaire afin de faciliter les corrections et les évolutions.
-- **ENF-09.2** : Les règles métier importantes, notamment celles relatives aux abonnements, aux emprunts et aux cautions, doivent être documentées.
-- **ENF-09.3** : L’ajout de nouveaux types d’objets ou de nouvelles formules d’abonnement ne doit pas nécessiter une modification majeure de l’application.
+- **ENF-07.2** : Lorsqu’un champ obligatoire manque, le message indique au bénévole quel champ compléter. Les autres informations saisies sont conservées.
+  - *Critère d’acceptation* : Le bénévole valide un emprunt après avoir choisi l’objet mais sans sélectionner le membre. L’application demande de sélectionner un membre, garde l’objet choisi et n’enregistre aucun prêt.
 
 #### ENF-10 — Traçabilité des opérations
 
-- **ENF-10.1** : Le système doit permettre de retrouver l’historique des opérations importantes, notamment les emprunts, les retours et les modifications de l’état des objets.
-- **ENF-10.2** : Les traces techniques ne doivent pas exposer inutilement les mots de passe ou d’autres données sensibles.
-
-#### ENF-11 — Expérience utilisateur et accessibilité de l'interface (UI/UX)
-
-L'interface utilisateur doit offrir une navigation intuitive, fluide et accessible, minimisant la charge cognitive des utilisateurs lors de la manipulation quotidienne du système.
-
-- **ENF-11.1** : L'interface doit proposer un design ergonomique respectant les principes d'accessibilité de base (notamment des contrastes de couleurs suffisants et une taille de police lisible) pour faciliter la lecture sur les écrans de la bibliothèque.
-- **ENF-11.2** : Le système doit fournir un retour visuel immédiat et explicite à l'utilisateur suite à chaque action validée (confirmation de succès, message d'alerte en cas d'erreur de saisie ou blocage).
+- **ENF-10.1** : Pour chaque changement d’état d’un exemplaire, le bénévole doit pouvoir retrouver la date, l’auteur, l’ancien état et le nouvel état.
+  - *Critère d’acceptation* : Une perceuse passe de « bon » à « endommagé », puis de « endommagé » à « bon » après réparation. Les deux changements restent consultables, avec leur date et leur auteur, sur la fiche de la perceuse concernée.
 
 ## 4. Contraintes
 - Les données sont traitées conformément au RGPD.
-- Le développement de l'application est effectué en Python en accord avec le cours de développement informatique 2.
-- L'utilisation de l'application ne demande aucune connaissance technique étant donné qu'aucun personnel technique ne se trouve dans l'équipe de bénévoles.
+- Le développement de l'application est effectué en python en accord avec le cours de développement informatique 2.
+- L'utilisation de l'application ne demande aucune connaissance technique étant donné qu'aucun personnel technique ne se trouve dans l'équipe de bénévols.
 ## 5. Budget
 
-Le projet est réalisé dans un cadre scolaire, sans coût pour la bibliothèque. Charge estimée : 140 heures de travail (4 étudiants * 35 heures).
+Le projet est réalisé dans un cadre scolaire , sans coût pour la bibliothèque. Charge estimée : 140 heures de travail (4 etudiants * 35 heures).
 
 ## 6. Livrables et planning
 
 ### 6.1. Livrables
-
-Pour le MVP : prototype exécuté localement, code source, jeu de données fictives préchargé, consignes de lancement et diagrammes correspondant aux versions limitées de F-03 et F-08.
-
-Livrables du produit final :
-
-- **L-01** L’application installée ; une mise en ligne reste à valider avec la cliente.
-- **L-02** Un guide d’utilisation pour la responsable et les bénévoles.
-- **L-03** La reprise du catalogue depuis Airtable et des emprunts depuis le tableur existant. La source des fiches membres et les autres reprises restent à confirmer.
-- **L-04** Le code source et la documentation technique.
-- **L-05** Le guide d’installation et de configuration de l’application.
+- **L-01** L’application installée sur l’ordinateur du local
+- **L-02** Une guide d'utilisation pour la responsable et les bénévoles
+- **L-03** La reprise des données existantes depuis Airtable et le tableur
+- **L-04** Le code source et la documentation technique
+- **L-05** Le guide d'installation et de configuration de l'application
 
 ### 6.2. Échéances
+| SEMAINE OU DATE | ECHEANCE |
+|:----------------|:---------|
+| 19/10/2026 à 8h30 | Remise du cahier des charges sur le Wiki |
+| 03/11/2026 à 8h30 | Remise de la modélisation sur le Wiki |
+| Semaine 7 | Démonstration prévue du MVP dans le terminal (F-03 et F-08 en version limitée) |
+| 13/11/2026 à 18h | Remise des spécifications PRE/POST |
+| 26/11/2026 | Démonstration de la première itération au représentant du client |
+| 04/12/2026 à 18h | Remise des tests unitaires |
+| Semaine 12 | Deuxième démonstration prévue au client |
+| Semaine 13 | Bilan du projet avant la défense |
+| 04/01/2027 à 8h30 | Gel du dépôt GitHub et du Wiki pour l'évaluation finale |
 
-| Échéance                                  | Livraison prévue                                                                                                                             |
-|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| Avant la démonstration                    | Proposition du périmètre réduit à la cliente et à l’enseignante ; conception des classes et des parcours du MVP.                             |
-| Lundi 2 novembre 2026, objectif du groupe | Démonstration du MVP : F-03 et F-08 en version limitée, données fictives préchargées, fonctionnement local et critères d’acceptation du MVP. |
-| Incréments suivants, dates à fixer        | Parties restantes de F-03 et F-08 et autres fonctionnalités, selon les priorités validées.                                                   |
-| Version finale, date à confirmer          | Livraison du produit final et de sa documentation, puis recette finale.                                                                      |
-
-Les dates des incréments suivants et de la réception finale restent à convenir. L’objectif de démonstration ne vaut pas validation préalable du nouveau périmètre par la cliente ou l’enseignante.
+Le détail des tâches et leur avancement figurent dans le [planning du projet](https://github.com/arnaudlegoatdesdev/dev2-bibliotheque-objets/wiki/Planning). La date de reprise des données de La Remise (L-03) reste à convenir avec la cliente.
 
 ### 6.3. Retours vers le client
-- Démonstration à la responsable et aux bénévoles à chaque livraison et point technique
-- Point sur les questions ouvertes avec la cliente toutes les semaines, selon un rythme à confirmer.
+- Demo à la responsable et aux benevoles à chaque livraison et point technique
+- Question ouverte avec le client toutes les semaines
 
 ## 7. Validation du projet
 
-### 7.1. Validation du MVP
+- **Qui :** Les 06 Bénévoles et la resposable de la bibliothèque accompagnés d'un ou plusieurs membres du groupe  
+- **Sur quelle base :** la verification des critères d'exigences fonctionnelles section 3.1 , non fonctionnelles 3.2, des contraintes section 4  
+- **Suivi des anomalies :** Les anomalies sont rélévés et prise en compte, avec l'identifiant de la section concernées et sa gravité (mineure,majeure,bloquante)   
+- **Reception :** la responsable de la bibliothèque prononce la reception de la version finale à une date à confirmer s'il ne reste aucune anomalie bloquante ou majeure. Pour les anomalies mineures elles sont listées comme reservéés.
 
-La recette du MVP porte uniquement sur les opérations retenues et les critères d’acceptation du MVP décrits en section 3.1. Les scénarios sont vérifiés par le groupe avant la démonstration à l’enseignante. Le périmètre réduit et la participation de la cliente à sa validation restent à confirmer.
+## 8. Questions ouvertes
 
-Le MVP est présenté comme un prototype local sur données fictives ; cette démonstration ne constitue pas la réception du produit final.
-
-### 7.2. Validation du produit final — proposition à confirmer
-
-- **Qui :** Les 06 Bénévoles et la responsable de la bibliothèque accompagnés d'un ou plusieurs membres du groupe
-- **Quand :** Les dates de validation du cahier des charges et de réception finale restent à convenir. L’objectif de démonstration du MVP figure en 6.2.
-- **Sur quelle base :** la vérification des critères d'exigences fonctionnelles section 3.1, non fonctionnelles 3.2, des contraintes section 4
-- **Suivi des anomalies :** Les anomalies sont relevées et prises en compte, avec l'identifiant de la section concernée et sa gravité (mineure, majeure, bloquante)
-- **Réception :** La responsable de la bibliothèque prononce la réception de la version finale à la date convenue s’il ne reste aucune anomalie bloquante ou majeure. Pour les anomalies mineures, elles sont listées comme réserves.
+- **Q-01** Le catalogue doit-il aussi être accessible en ligne depuis chez soi ou la consultation pendant les permanences suffit-elle ?
+- **Q-02** Les membres pourront-ils réserver eux-mêmes ou devront-ils toujours passer par un bénévole ?
+- **Q-03** Quels incidents et entretiens faut-il conserver dans l’historique d’un objet ? Que garde-t-on après son retrait du catalogue ?
+- **Q-04** Les bénévoles doivent-ils pouvoir créer d’autres formules d’abonnement en plus du plein tarif et du tarif réduit ?
+- **Q-05** Parmi les rappels, les confirmations et les reçus, lesquels souhaitez-vous envoyer par e-mail ?
+- **Q-06** Le planning des permanences doit-il être intégré a l’application ?
+- **Q-07** Qui sera chargé des comptes, des sauvegardes et de la reprise des données existantes ?
 
 
-## 8. Maintenance
-
-Les modalités de maintenance après la livraison restent à convenir avec la cliente.
-
-## 9. Questions ouvertes
-
-## 10. Glossaire
